@@ -105,3 +105,47 @@ p {
     height: 2.3vw;
     text-align: center;
 }
+
+/* Stage stays framed on desktop. Narrow portrait screens use the viewport height and scroll. */
+@media (orientation: portrait) and (max-width: 700px) {
+    .excerptsMain,
+    .popupsMain,
+    .entireQuestionsPage,
+    .citationsMain,
+    .entireFeedbackPage,
+    .entireAcknowledgePage {
+        width: 100%;
+        max-width: none;
+        height: auto;
+        min-height: 100dvh;
+        max-height: none;
+        box-sizing: border-box;
+        overflow: auto;
+    }
+    .excerptsHeading,
+    .popupsHeading,
+    .citationsHeading,
+    .citationsHeadingEmb {
+        height: auto;
+    }
+    .excerptsContent,
+    .popupsContent,
+    .citationsContent {
+        position: relative;
+        height: auto;
+        width: auto;
+        max-width: 100%;
+    }
+    p.head,
+    p.headEmb,
+    p.subHead,
+    h1,
+    h2,
+    h3 {
+        line-height: 1.15;
+        white-space: normal;
+    }
+    .excerptThumb:hover {
+        transform: scale(1.35);
+    }
+}

@@ -1,35 +1,35 @@
 /*Title*/
 h1 {
-	font-size: 10.9vmin;
-    letter-spacing: 0.5vmin;
-    padding-top: 1vmin !important;
-    padding-bottom: 0.5vmin !important;
+	font-size: 10.9cqmin;
+    letter-spacing: 0.5cqmin;
+    padding-top: 1cqmin !important;
+    padding-bottom: 0.5cqmin !important;
 }
 
 /*Space Between Button Bank & Menu Top*/
 .menuLists {
-	margin: 5vmin 0;
+	margin: 5cqmin 0;
 }
 
 /*Menu Links*/
 button.linksLarge {
-	font-size: 6vmin;
+	font-size: 6cqmin;
 }
 
 button.linksSmall {
-	font-size: 1vmin;
+	font-size: 1cqmin;
 }
 
 /*Spacing Between Menu Links*/
 .lessonMenu > div {
-	line-height: 7vmin;
+	line-height: 7cqmin;
 }
 
 /*Menu Link Columns*/
 .lessonMenu {
 	display: grid;
 	grid-template-columns: auto;
-	grid-gap: 5vmin;
+	grid-gap: 5cqmin;
 	justify-content: center;
 }
 

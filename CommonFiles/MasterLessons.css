@@ -49,6 +49,7 @@ h1 {
 
 body {
 	background-color: black;
+	margin: 0;
 }
 
 .lessonMenuPage {
@@ -67,6 +68,8 @@ body {
 	text-align: center;
     display: block;
     White-space: nowrap; /* Keeps Title on one line */
+	container-name: lesson-stage;
+	container-type: size;
 }
 
 .lessonMenu {
@@ -194,11 +197,12 @@ button:focus {
 
 /* https://css-tricks.com/aspect-ratio-boxes/ */
 
-.lesson {
-	width: 100vw;
-	height: 72.72vw; /* (1200/1650) * 100 ... ratio = 1.375*/
-	max-height: 100vh;
-	max-width: 137.5vh; /* (1650/1200) * 100 ... ratio = 1.375*/
+.lesson,
+.side {
+	width: fit-content;
+	height: fit-content;
+	max-width: 100vw;
+	max-height: 100dvh;
 	position: absolute;
 	margin: auto;
 	left: 0;
@@ -210,15 +214,28 @@ button:focus {
     overflow: hidden;
 }
 
-/* Animation Field */
+.animation,
+.sideAnimation {
+	display: block;
+	width: fit-content;
+	height: fit-content;
+	max-width: 100vw;
+	max-height: 100dvh;
+	line-height: 0;
+}
+
+/* Animation Field. The box is the painted frame: no object-fit letterboxing. */
 .video {
-	text-align: center;
-	align-content: center;
+	display: block;
+	position: relative;
 	z-index: 0;
-	position: absolute;
-	overflow: hidden;
-	height: 98%;
-	top: 1vh;
+	width: auto;
+	height: auto;
+	max-width: 100vw;
+	max-height: 100dvh;
+	top: 0;
+	left: 0;
+	background: black;
 }
 
 .headBank {
@@ -240,7 +257,8 @@ button:focus {
 }
 
 .btnHeader{
-	height: 6vh;
+	height: auto;
+	min-height: 6vh;
 	position: relative;
 }
 
@@ -253,7 +271,7 @@ button:focus {
     width: auto;
 	position: absolute;
 	left: 0;
-	bottom: 1vmin;
+	bottom: 0;
 	z-index: 1;
 }
 
@@ -276,59 +294,44 @@ button:focus {
 	display: none;
 }
 
-.side {
-	width: 100vw;
-	height: 72.72vw; /* (1200/1650) * 100 ... ratio = 1.375*/
-	max-height: 100vh;
-	max-width: 137.5vh; /* (1650/1200) * 100 ... ratio = 1.375*/
-	position: absolute;
-	margin: auto;
-	left: 0;
-	right: 0;
-	top: 0;
-	bottom: 0;
-	background-color: black;
-	display: none;
-    overflow: hidden;
+.btnFooter,
+.btnRate {
+	width: max(44px, 5.9vmin);
+	height: max(44px, 5.9vmin);
+	aspect-ratio: 1;
 }
 
 /* ideally use JS to check for aspect ratio of menuLists? */
-@media (max-aspect-ratio: 1650/1300) {
-    h1 {
-        font-size: 7vmin;
-    }
-    
-    button.linksLarge {
-        font-size: 3vmin !important;
-    }
+@media (orientation: portrait) and (max-width: 700px) {
+	.lessonMenuPage {
+		width: 100%;
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		overflow: auto;
+		white-space: normal;
+	}
+}
 
-    button.linksSmall {
-        font-size: 2.5vmin !important;
-    }
-    
-    button.linksTiny {
-        font-size: 2vmin !important;
-    }
-    
-    .footerLinks {
-        font-size: 2vmin !important;
-    }
-    
-/*  .headBank {
-        padding-top: 30vmin !important;  /* Space No apparent affect * /
-    }
-*/    
-    .btnHeader {
-        height: 4.5vw !important;
-    }
-    
-    .btnFooter {
-        height: 4.5vw !important;
-    }
-    
-    .video {
-        top: 0.5vh !important;
-    }
+@media (max-aspect-ratio: 1.55) {
+	.lessonMenu {
+		transform: none;
+	}
+
+	.lessonMenuPage {
+		overflow-x: hidden;
+	}
+}
+
+@media (max-height: 520px) {
+	.lessonMenuPage {
+		overflow: auto;
+		white-space: normal;
+	}
+
+	.lessonMenu {
+		transform: none;
+	}
 }
 
 @media (max-width: 200px) {

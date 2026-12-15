@@ -5190,3 +5190,25 @@ document.onkeydown=function(e){
 		break;
 */	}
 }
+
+/* Size each instructional video to the largest box that fits the viewport
+   at the file's own ratio. The element box stays the painted frame so the
+   card mask, which copies getBoundingClientRect, does not letterbox. */
+function fitInstructionalVideoElement(video) {
+	if (!video || !(Number(video.videoWidth) > 0) || !(Number(video.videoHeight) > 0)) return;
+	var scale = Math.min(window.innerWidth / video.videoWidth, window.innerHeight / video.videoHeight);
+	if (!isFinite(scale) || scale <= 0) return;
+	video.style.width = Math.floor(video.videoWidth * scale) + 'px';
+	video.style.height = Math.floor(video.videoHeight * scale) + 'px';
+}
+
+function fitInstructionalVideos() {
+	var nodes = document.querySelectorAll('video.video');
+	for (var i = 0; i < nodes.length; i++) fitInstructionalVideoElement(nodes[i]);
+	if (typeof positionCardMaskOverVideo === 'function') positionCardMaskOverVideo();
+}
+
+window.addEventListener('resize', fitInstructionalVideos);
+document.addEventListener('loadedmetadata', function (event) {
+	if (event.target && event.target.tagName === 'VIDEO') fitInstructionalVideos();
+}, true);

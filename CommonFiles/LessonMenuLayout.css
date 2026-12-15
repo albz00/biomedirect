@@ -1,0 +1,38 @@
+/*
+ * Loaded after each lesson stylesheet.
+ * The lesson keeps its own columns, type, and gaps until the stage is
+ * too narrow for that arrangement. Desktop sizes do not match this query.
+ */
+
+@container lesson-stage (max-width: 640px) {
+	.lessonMenu {
+		transform: none;
+		grid-template-columns: auto !important;
+		justify-content: center;
+		grid-gap: 1rem 0 !important;
+	}
+
+	.group1,
+	.group2,
+	.group3,
+	.group4 {
+		grid-area: auto !important;
+		min-width: 0;
+	}
+
+	.lessonMenu > div {
+		line-height: 1.35 !important;
+	}
+
+	h1,
+	.viScript,
+	button.linksLarge,
+	button.linksSmall,
+	button.linksTiny {
+		white-space: normal;
+	}
+
+	.headBank {
+		white-space: normal;
+	}
+}

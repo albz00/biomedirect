@@ -20,13 +20,13 @@
 
 header {
     text-align: center;
-    line-height: 0vw;
+    line-height: 1.05;
 }
 
 h1 {
     font-family: arial black, sans-serif;
     font-size: 3.5vw;
-    line-height: 0vmin;
+    line-height: 1.05;
     font-weight: bolder;
     padding-bottom: 0.6vw;
     text-align: center;
@@ -35,7 +35,7 @@ h1 {
 h2 {    /* Embryology */
     font-family: Cooper Black, arial black;
     font-size: 4.5vw;
-    line-height: 0vmin;
+    line-height: 1.05;
     font-weight: bolder;
     padding-bottom: 0.6vw;
     text-align: center;
@@ -47,7 +47,7 @@ button {
 }
 
 .attemptCounter {
-    line-height: 0vmin;
+    line-height: 1.05;
     font-weight: lighter;
     text-align: center;
     padding-bottom: 0.5vw;
@@ -135,5 +135,49 @@ button {
 @media (min-aspect-ratio: 1650/1400) {
     body {
         border-width: 3vh;
+    }
+}
+
+/* Stage stays framed on desktop. Narrow portrait screens use the viewport height and scroll. */
+@media (orientation: portrait) and (max-width: 700px) {
+    .excerptsMain,
+    .popupsMain,
+    .entireQuestionsPage,
+    .citationsMain,
+    .entireFeedbackPage,
+    .entireAcknowledgePage {
+        width: 100%;
+        max-width: none;
+        height: auto;
+        min-height: 100dvh;
+        max-height: none;
+        box-sizing: border-box;
+        overflow: auto;
+    }
+    .excerptsHeading,
+    .popupsHeading,
+    .citationsHeading,
+    .citationsHeadingEmb {
+        height: auto;
+    }
+    .excerptsContent,
+    .popupsContent,
+    .citationsContent {
+        position: relative;
+        height: auto;
+        width: auto;
+        max-width: 100%;
+    }
+    p.head,
+    p.headEmb,
+    p.subHead,
+    h1,
+    h2,
+    h3 {
+        line-height: 1.15;
+        white-space: normal;
+    }
+    .excerptThumb:hover {
+        transform: scale(1.35);
     }
 }

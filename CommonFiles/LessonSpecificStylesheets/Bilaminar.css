@@ -1,26 +1,26 @@
 h1 {
-	font-size: 12vmin;
-    letter-spacing: 0.5vmin;
-    padding-top: 1vmin !important;
+	font-size: 12cqmin;
+    letter-spacing: 0.5cqmin;
+    padding-top: 1cqmin !important;
 }
 
 /*Space Between Button Bank & Menu Top*/
 .menuLists {
-	margin: 2vmin 0;
+	margin: 2cqmin 0;
 }
 
 /*Menu Links*/
 button.linksLarge {
-	font-size: 4.5vmin;
+	font-size: 4.5cqmin;
 }
 
 button.linksSmall {
-	font-size: 3.5vmin;
+	font-size: 3.5cqmin;
 }
 
 /*Spacing Between Menu Links*/
 .lessonMenu > div {
-	line-height: 3.5vmin;
+	line-height: 3.5cqmin;
 }
 
 /*Menu Link Columns*/

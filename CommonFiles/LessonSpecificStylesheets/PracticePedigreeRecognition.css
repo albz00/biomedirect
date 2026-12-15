@@ -1,27 +1,27 @@
 /*Title*/
 h1 {
-	font-size: 8vmin;
-    letter-spacing: 0.5vmin;
-    padding-top: 4vmin !important;
-    padding-bottom: 2vmin !important;
+	font-size: 8cqmin;
+    letter-spacing: 0.5cqmin;
+    padding-top: 4cqmin !important;
+    padding-bottom: 2cqmin !important;
 }
 
 /*Spacing Between Menu Links*/
 .menuLists {
-	margin: 13vmin 0;
+	margin: 13cqmin 0;
 }
 
 /*Menu Links*/
 button.linksLarge {
 	background-image: url('../Images/Play.jpg');
-    background-size: 14vmin;
+    background-size: 14cqmin;
 	background-position: center;
 	background-repeat: no-repeat;
   	background-color: black;
-	border-width: 1vmin;
+	border-width: 1cqmin;
 	border-style: groove;
 	text-decoration: none;
-	padding: 8vmin 11vmin;
+	padding: 8cqmin 11cqmin;
 }
 
 button.linksSmall {
@@ -31,7 +31,7 @@ button.linksSmall {
 	border: none;
 	text-decoration: none;
 	font-weight: bold;
-	font-size: 3.5vmin;
+	font-size: 3.5cqmin;
 	padding: 0;
 }
 
@@ -39,7 +39,7 @@ button.linksSmall {
 .lessonMenu {
 	display: grid;
 	grid-template-columns: auto;
-	grid-gap: 5vmin;
+	grid-gap: 5cqmin;
 	justify-content: center;
 }
 

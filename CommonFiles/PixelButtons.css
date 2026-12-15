@@ -4,9 +4,9 @@
    Visual style adapted from the "Original Pixel" design in
    "Button Examples.html": a beveled metallic frame with a
    recessed inner face, crisp pixel line work, and a tactile
-   press animation. Label size and the larger control boxes use clamp()
-   around the original vmin/vh sizes: desktop stays on that scale, phones
-   have a readable floor, and 4K stops growing. Bevel linework stays in vmin.
+   press animation. Label size and the larger control boxes keep the original vmin/vh size,
+   with a readable floor and no desktop pixel ceiling, so classroom displays
+   keep growing with the stage. Bevel linework stays in vmin.
 
    Markup it styles:
      <button class="<context> pixelBtn"><span class="label">Text</span></button>
@@ -20,36 +20,36 @@
     /* Middle term is the previous vmin/vh value, so 1280–1920 desktop matches.
        Floors and ceilings are starting points to confirm visually.
        Header buttons still apply zoom: 0.8, which scales these down on that bank. */
-    --px-label: clamp(13px, 2.15vmin, 28px);
-    --px-header-label: clamp(13px, 2.35vmin, 32px);
-    --px-return: clamp(14px, 2.7vmin, 36px);
-    --px-practice: clamp(12px, 2.2vmin, 30px);
-    --px-hover-main: clamp(11px, 2vmin, 26px);
-    --px-hover-feedback: clamp(12px, 2.2vmin, 28px);
-    --px-nav-return: clamp(13px, 2.55vmin, 34px);
-    --px-nav-hover: clamp(11px, 1.9vmin, 26px);
-    --px-download: clamp(12px, 1.85vmin, 25px);
-    --px-toggle: clamp(12px, 2.2vmin, 28px);
-    --px-toggle-central: clamp(12px, 2vmin, 26px);
-    --px-toggle-lesson: clamp(12px, 1.95vmin, 26px);
-    --px-toggle-hover: clamp(11px, 1.55vmin, 20px);
-    --px-toggle-central-hover: clamp(11px, 1.7vmin, 22px);
-    --px-menu-label: clamp(6px, 1.55vmin, 20px);
-    --px-return-w: clamp(4.75rem, 17vmin, 14rem);
-    --px-questions-w: clamp(3.75rem, 12.5vmin, 10.5rem);
-    --px-feedback-w: clamp(4.25rem, 15vmin, 12.5rem);
-    --px-nav-w: clamp(4.5rem, 14.6vmin, 12rem);
-    --px-nav-h: clamp(2rem, 5.6vh, 4rem);
-    --px-lesson-toggle-w: clamp(4.25rem, 13.5vmin, 11rem);
-    --px-central-toggle-w: clamp(4.75rem, 16.5vmin, 13.5rem);
-    --px-toggle-h: clamp(2.25rem, 6vh, 4.25rem);
-    --px-icon: clamp(18px, 4.6vmin, 56px);
-    --px-transport: clamp(2rem, 5.9vh, 4.5rem);
-    --px-transport-icon: clamp(14px, 2.35vh, 28px);
-    --px-arrow-y: clamp(6px, 1.25vmin, 16px);
-    --px-arrow-x: clamp(8px, 1.85vmin, 22px);
-    --px-arrow-y-sm: clamp(5px, 1.05vmin, 14px);
-    --px-arrow-x-sm: clamp(7px, 1.5vmin, 18px);
+    --px-label: max(13px, 2.15vmin);
+    --px-header-label: max(13px, 2.35vmin);
+    --px-return: max(14px, 2.7vmin);
+    --px-practice: max(12px, 2.2vmin);
+    --px-hover-main: max(11px, 2vmin);
+    --px-hover-feedback: max(12px, 2.2vmin);
+    --px-nav-return: max(13px, 2.55vmin);
+    --px-nav-hover: max(11px, 1.9vmin);
+    --px-download: max(12px, 1.85vmin);
+    --px-toggle: max(12px, 2.2vmin);
+    --px-toggle-central: max(12px, 2vmin);
+    --px-toggle-lesson: max(12px, 1.95vmin);
+    --px-toggle-hover: max(11px, 1.55vmin);
+    --px-toggle-central-hover: max(11px, 1.7vmin);
+    --px-menu-label: max(11px, 1.55vmin);
+    --px-return-w: max(4.75rem, 17vmin);
+    --px-questions-w: max(3.75rem, 12.5vmin);
+    --px-feedback-w: max(4.25rem, 15vmin);
+    --px-nav-w: max(4.5rem, 14.6vmin);
+    --px-nav-h: max(2rem, 5.6vh);
+    --px-lesson-toggle-w: max(4.25rem, 13.5vmin);
+    --px-central-toggle-w: max(4.75rem, 16.5vmin);
+    --px-toggle-h: max(2.25rem, 6vh);
+    --px-icon: max(18px, 4.6vmin);
+    --px-transport: max(44px, 5.9vh);
+    --px-transport-icon: max(14px, 2.35vh);
+    --px-arrow-y: max(6px, 1.25vmin);
+    --px-arrow-x: max(8px, 1.85vmin);
+    --px-arrow-y-sm: max(5px, 1.05vmin);
+    --px-arrow-x-sm: max(7px, 1.5vmin);
 }
 
 .pixelBtn {
@@ -62,7 +62,7 @@
        0.1vmin border) so the label never crosses the inner bevel lines on
        auto-height buttons. Fixed-height buttons centre their text, so the extra
        padding is harmless there. */
-    padding: clamp(4px, 0.72vmin, 10px) clamp(6px, 1.25vmin, 16px);
+    padding: max(4px, 0.72vmin) max(6px, 1.25vmin);
     border: 0.12vmin solid #050505;
     border-radius: 0;
     background: #7c8486;
@@ -156,7 +156,7 @@
    trim the horizontal padding so each button hugs its label. Vertical padding
    stays minimal because the fixed-height buttons centre their text. */
 .btnHeader.pixelBtn {
-    padding: clamp(2px, 0.25vmin, 6px) clamp(4px, 0.85vmin, 12px);
+    padding: max(2px, 0.25vmin) max(4px, 0.85vmin);
     zoom: 0.8;
 }
 
@@ -204,6 +204,8 @@
 
 #btnQuestions.pixelBtn {
     width: var(--px-questions-w);
+    height: auto;
+    min-height: 7.2vh;
 }
 
 #btnFeedback.pixelBtn {
@@ -244,8 +246,8 @@
     max-height: none;
     width: var(--px-nav-w);
     height: var(--px-nav-h);
-    padding: clamp(3px, 0.4vmin, 8px) clamp(6px, 0.85vmin, 12px);
-    margin-right: clamp(8px, 2.4vmin, 28px);
+    padding: max(3px, 0.4vmin) max(6px, 0.85vmin);
+    margin-right: max(8px, 2.4vmin);
 }
 
 .nav-btn.pixelBtn > .label {
@@ -279,7 +281,7 @@
 .downloadButton.pixelBtn {
     width: auto;
     height: auto;
-    padding: clamp(4px, 0.7vmin, 10px) clamp(6px, 1.1vmin, 14px);
+    padding: max(4px, 0.7vmin) max(6px, 1.1vmin);
 }
 
 .downloadButton.pixelBtn > .label {
@@ -291,7 +293,7 @@
 .btnToCentralMenuT.pixelBtn {
     width: auto;
     display: inline-flex;
-    padding: clamp(4px, 0.8vmin, 10px) clamp(8px, 2.2vmin, 24px);
+    padding: max(4px, 0.8vmin) max(8px, 2.2vmin);
 }
 
 .btnToCentralMenuX.pixelBtn > .label,
@@ -305,15 +307,15 @@
    --------------------------------------------------------------- */
 @media (max-width: 640px) {
     .pixelBtn {
-        padding: clamp(6px, 1vmin, 12px) clamp(8px, 1.4vmin, 16px);
+        padding: max(6px, 1vmin) max(8px, 1.4vmin);
     }
 
     .nav-btn.pixelBtn {
-        padding: clamp(6px, 1.3vmin, 12px) clamp(8px, 1.8vmin, 16px);
+        padding: max(6px, 1.3vmin) max(8px, 1.8vmin);
     }
 
     .downloadButton.pixelBtn {
-        padding: clamp(6px, 1.2vmin, 12px) clamp(8px, 1.6vmin, 16px);
+        padding: max(6px, 1.2vmin) max(8px, 1.6vmin);
     }
 }
 
@@ -348,7 +350,7 @@
 #btnToCentralMenuT.pixelBtn,
 #btnTogTextLessonMenuX.pixelBtn,
 #btnTogTextLessonMenuT.pixelBtn {
-    padding: clamp(6px, 1.35vmin, 16px) clamp(10px, 2vmin, 24px) clamp(6px, 1.35vmin, 16px) clamp(8px, 1.5vmin, 18px);
+    padding: max(6px, 1.35vmin) max(10px, 2vmin) max(6px, 1.35vmin) max(8px, 1.5vmin);
 }
 
 /* Lesson header toggle: let two lines breathe; the bank centres it */
@@ -424,7 +426,7 @@
    header buttons instead of towering over them. */
 #btnTogTextLessonMenuX.pixelBtn,
 #btnTogTextLessonMenuT.pixelBtn {
-    padding: clamp(2px, 0.25vmin, 6px) clamp(4px, 0.7vmin, 10px);
+    padding: max(2px, 0.25vmin) max(4px, 0.7vmin);
     gap: 0.3vmin;
 }
 
@@ -470,7 +472,7 @@
     width: var(--px-central-toggle-w);
     height: var(--px-toggle-h);
     zoom: 0.8;
-    padding: clamp(4px, 0.75vmin, 10px) clamp(6px, 0.8vmin, 12px) clamp(4px, 0.75vmin, 10px) clamp(4px, 0.65vmin, 10px);
+    padding: max(4px, 0.75vmin) max(6px, 0.8vmin) max(4px, 0.75vmin) max(4px, 0.65vmin);
     border-width: 0.12vmin;
     box-shadow:
         inset 0.14vmin 0.14vmin 0 #dde3e3,
@@ -592,13 +594,27 @@
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24'><polygon points='2,3 16,12 2,21' fill='%234b5455' stroke='%23111111' stroke-width='1.4' stroke-linejoin='round'/><polygon points='16,3 30,12 16,21' fill='%234b5455' stroke='%23111111' stroke-width='1.4' stroke-linejoin='round'/></svg>");
 }
 
-@media (max-aspect-ratio: 1650/1300) {
-    #btnLessonMenu.pixelBtn,
-    #btnBack.pixelBtn,
-    #btnSlower.pixelBtn,
-    #btnFaster.pixelBtn {
-        /* Match MasterLessons .btnFooter height (4.5vw !important) so the squares stay square. */
-        width: 4.5vw;
-        height: 4.5vw;
+@media (max-width: 700px) {
+    .nav-btn.pixelBtn {
+        max-width: calc(100vw - 1.5rem);
+        width: auto;
+        height: auto;
+        min-height: 2.4rem;
+    }
+    .nav-btn.pixelBtn > .label::after {
+        white-space: pre-wrap;
+    }
+    #btnToCentralMenu.pixelBtn,
+    #btnQuestions.pixelBtn,
+    #btnFeedback.pixelBtn,
+    #btnTogTextLessonMenuX.pixelBtn,
+    #btnTogTextLessonMenuT.pixelBtn {
+        width: auto;
+        max-width: min(46vw, 12rem);
+        height: auto;
+        min-height: 2.5rem;
+    }
+    #btnQuestions.pixelBtn > .label::after {
+        text-align: center;
     }
 }

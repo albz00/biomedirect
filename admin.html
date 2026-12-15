@@ -113,14 +113,14 @@
                     <li>See exactly what students will see.</li>
                 </ul>
                 <p class="login-aside-note">
-                    Once you log in, click <strong>How To Use This</strong> at the top for a simple step-by-step guide.
+                    Once you log in, work from the top: the inventory, then the six steps. <strong>How To Use This</strong> explains each one.
                 </p>
             </aside>
         </div>
     </div>
 
     <!-- Admin Dashboard -->
-    <div id="dashboardScreen" class="screen hidden">
+    <div id="dashboardScreen" class="screen hidden admin-workflow">
         <header class="dashboard-header">
             <h1 class="dashboard-header-title">
                 <img src="CommonFiles/Images/Better2.png" alt="Biology from Molecules to Embryos, version 2.0" class="dashboard-header-logo" />
@@ -135,10 +135,7 @@
                 <button id="roadmapBtn" class="btn btn-secondary" title="What's planned going forward, and how to reach support">
                     <span class="btn-label">Roadmap</span>
                 </button>
-                <button id="editMenuBtn" class="btn btn-secondary" title="Reorder, rename, hide, or move lessons in the main menu">
-                    <span class="btn-label">Edit Menu</span>
-                </button>
-                <button id="viewMainMenuBtn" class="btn btn-secondary" title="Open the live menu that students see">
+                <button id="viewMainMenuBtn" class="btn btn-secondary" title="Open the live With Text menu in a new tab. This page stays open.">
                     <span class="btn-label">View Student Menu</span>
                 </button>
                 <button id="profileBtn" class="btn btn-secondary" title="Your account and the log out button">
@@ -149,25 +146,41 @@
 
         <div class="dashboard-content">
             <div class="controls-section">
-                <button id="refreshVideosBtn" class="btn btn-primary" title="Load the latest list of lessons and videos. Run this first.">
+                <button id="refreshVideosBtn" class="btn btn-primary" title="Load the latest list of lessons and videos.">
                     <svg class="btn-icon heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-arrow-path"/></svg>
                     <span class="btn-label">Load Lessons &amp; Videos</span>
                 </button>
-                <button id="uploadVideoBtn" class="btn btn-secondary" title="Upload one or more MP4s. Files upload a few at a time, then each one is scanned automatically. A live ETA stays in the corner.">
-                    <svg class="btn-icon heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-arrow-up-tray"/></svg>
-                    <span class="btn-label">Upload Video</span>
-                </button>
-                <button id="adminHintsBtn" class="btn btn-secondary" type="button" title="Highlight lessons with and without videos, and show where to assign, upload, or map chapters" aria-pressed="false">
+                <button id="adminHintsBtn" class="btn btn-secondary" type="button" title="Highlight where to assign, upload, or map chapters" aria-pressed="false">
                     <span class="btn-label">Hints</span>
                 </button>
-                <input type="file" id="uploadVideoInput" accept="video/mp4" multiple style="display:none;">
                 <div class="status-indicator">
                     <span id="statusText">Ready</span>
                 </div>
             </div>
 
-            <div class="admin-layout">
-                <aside id="lessonsSidebar" class="lessons-sidebar">
+            <section id="adminInventory" class="admin-inventory" aria-label="Lesson and video inventory">
+                <h2 class="admin-inventory-title">Inventory</h2>
+                <p class="admin-inventory-note">These are separate facts: a file uploaded, a video scanned, chapter links saved, and a page you have looked at. An uploaded file is not a finished lesson. Nothing here is marked complete or checked unless the data actually says so.</p>
+                <div id="adminInventoryBody" class="admin-inventory-body">
+                    <p class="placeholder">Click Load Lessons &amp; Videos to fill this overview.</p>
+                </div>
+            </section>
+
+            <div id="selectedLessonBanner" class="selected-lesson-banner" aria-live="polite">
+                <p class="selected-lesson-banner-empty">No lesson selected. Open Step 1 and choose one. Later steps stay available; you do not have to start over.</p>
+            </div>
+            <p class="admin-live-note">After you save, students see the change immediately. There is no separate publish step.</p>
+
+            <div class="workflow-steps">
+                <section id="stepSelect" class="workflow-step collapsible-card">
+                    <button type="button" class="collapsible-card-header workflow-step-header" id="stepSelectToggle" aria-expanded="true" aria-controls="stepSelectBody">
+                        <span class="workflow-step-num">1</span>
+                        <span class="collapsible-card-title">Select a lesson</span>
+                        <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                    </button>
+                    <div id="stepSelectBody" class="collapsible-card-body workflow-step-body">
+                        <p class="workflow-step-lead">Pick one lesson and one version. With Text and Without Text are separate files, separate scans, and separate saves. You can come back to this step any time.</p>
+                        <aside id="lessonsSidebar" class="lessons-sidebar">
                     <div class="sidebar-header">
                         <h2 class="sidebar-title">Lessons</h2>
                         <button type="button" id="sidebarToggle" class="sidebar-toggle" title="Collapse sidebar" aria-label="Collapse sidebar"><svg class="heroicon sidebar-chevron" width="18" height="18" aria-hidden="true"><use id="sidebarToggleIcon" href="#icon-chevron-left"/></svg></button>
@@ -188,33 +201,84 @@
                             <span class="sidebar-control-label">Show</span>
                             <div class="filter-buttons">
                                 <button class="filter-btn active" data-filter="all" title="Show every lesson">All</button>
-                                <button class="filter-btn" data-filter="missing" title="Only lessons that still need a video">Needs Video</button>
-                                <button class="filter-btn" data-filter="has-video" title="Only lessons that already have a video">Has Video</button>
+                                <button class="filter-btn" data-filter="missing" title="Only lessons that still need a video file for the version you are editing">Needs a file</button>
+                                <button class="filter-btn" data-filter="has-video" title="Only lessons that already have a video file for the version you are editing">File uploaded</button>
                             </div>
                         </div>
                     </div>
                     <div id="sidebarTree" class="sidebar-tree"></div>
+                    <p class="variant-dot-legend">T is With Text. X is Without Text. A filled dot means that version has a file uploaded. An empty dot means it still needs a file. The switch above chooses the copy you are editing.</p>
                 </aside>
 
-                <div class="main-content">
-                    <div id="selectedLessonCard" class="collapsible-card">
+                    </div>
+                </section>
+                <section id="stepUpload" class="workflow-step collapsible-card collapsed">
+                    <button type="button" class="collapsible-card-header workflow-step-header" id="stepUploadToggle" aria-expanded="false" aria-controls="stepUploadBody">
+                        <span class="workflow-step-num">2</span>
+                        <span class="collapsible-card-title">Upload and attach videos</span>
+                        <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                    </button>
+                    <div id="stepUploadBody" class="collapsible-card-body workflow-step-body" hidden>
+                        <p class="workflow-step-lead">Upload one or many MP4 files. A few upload at a time, then each file is scanned on its own. Uploading a file does not finish the lesson, and it does not always attach the file. Without Text file names end in <code>_x</code>.</p>
+                        <div class="step-upload-actions">
+                            <button id="uploadVideoBtn" class="btn btn-primary" title="Upload one or more MP4s. Files upload a few at a time, then each one is scanned. Progress stays in the corner.">
+                                <svg class="btn-icon heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-arrow-up-tray"/></svg>
+                                <span class="btn-label">Upload Video</span>
+                            </button>
+                            <input type="file" id="uploadVideoInput" accept="video/mp4" multiple style="display:none;">
+                        </div>
+                        <div id="lessonVideoSummary" class="lesson-video-summary">
+                            <p class="placeholder">Select a lesson to see its With Text and Without Text files.</p>
+                        </div>
+                        <div id="hintAssignCallout" class="hint-videos-callout" hidden>
+                        <span class="hint-videos-arrow hint-videos-arrow-up" aria-hidden="true">↑</span>
+                        <p class="hint-videos-msg">This lesson has no file for the version you are editing. Assign one here, or upload a file above.</p>
+                    </div>
+
+                        <div id="selectedLessonCard" class="collapsible-card">
                         <button type="button" class="collapsible-card-header" id="selectedLessonToggle" aria-expanded="true" aria-controls="selectedLessonBody">
-                            <span class="collapsible-card-title">Lesson &amp; Video</span>
+                            <span class="collapsible-card-title">Name and attached file</span>
                             <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
                         </button>
                         <div id="selectedLessonBody" class="collapsible-card-body">
                             <div id="lessonDetail" class="lesson-detail-panel">
-                                <p class="placeholder">Select a lesson from the tree</p>
+                                <p class="placeholder">Select a lesson in Step 1.</p>
                             </div>
                         </div>
                     </div>
-                    <div id="hintAssignCallout" class="hint-videos-callout" hidden>
-                        <span class="hint-videos-arrow hint-videos-arrow-up" aria-hidden="true">↑</span>
-                        <p class="hint-videos-msg">This lesson has no video. Assign one here, or upload a new file below.</p>
+
+                        <div id="hintVideosCallout" class="hint-videos-callout" hidden>
+                        <span class="hint-videos-arrow" aria-hidden="true">↓</span>
+                        <p class="hint-videos-msg">Upload a file here if this lesson does not have one yet. Then attach it above and scan it in Step 3.</p>
                     </div>
-                    <div id="srcArrayEditorCard" class="srcarray-editor-card">
+
+                        <div id="videosCard" class="collapsible-card collapsed">
+                        <button type="button" class="collapsible-card-header" id="videosCardToggle" aria-expanded="false" aria-controls="videosCardBody">
+                            <span class="collapsible-card-title">All uploaded videos <span id="videosCount" class="videos-count"></span></span>
+                            <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                        </button>
+                        <div id="videosCardBody" class="collapsible-card-body" hidden>
+                            <div id="videosList" class="videos-list">
+                                <p class="placeholder">Click Load Lessons &amp; Videos to see every uploaded file. This list is the full library, not only the selected lesson.</p>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    </div>
+                </section>
+                <section id="stepProcess" class="workflow-step collapsible-card collapsed">
+                    <button type="button" class="collapsible-card-header workflow-step-header" id="stepProcessToggle" aria-expanded="false" aria-controls="stepProcessBody">
+                        <span class="workflow-step-num">3</span>
+                        <span class="collapsible-card-title">Process videos</span>
+                        <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                    </button>
+                    <div id="stepProcessBody" class="collapsible-card-body workflow-step-body" hidden>
+                        <p class="workflow-step-lead">Scan finds the pauses, chapter starts, and replays that are already in the attached video. If a scan fails, run Scan Video again. Clear &amp; Start Over removes that list and keeps the file attached.</p>
+                        <div id="processPlainStatus" class="process-plain-status">Select a lesson to see whether its video has been scanned.</div>
+                        <div id="srcArrayEditorCard" class="srcarray-editor-card">
                         <button type="button" class="srcarray-editor-header" id="srcArrayEditorToggle" aria-expanded="true" aria-controls="srcArrayEditorBody">
-                            <span class="srcarray-editor-title">Video Pauses &amp; Chapters</span>
+                            <span class="srcarray-editor-title">Pause, chapter, and replay markers</span>
                             <svg class="srcarray-editor-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
                         </button>
                         <div id="srcArrayEditorBody" class="srcarray-editor-body">
@@ -230,7 +294,7 @@
                                         Clear &amp; Start Over
                                     </button>
                                 </div>
-                                <span id="srcArrayEditorStatus" class="srcarray-editor-status"></span>
+                                <span id="srcArrayEditorStatus" class="srcarray-editor-status dev-only"></span>
                                 <p id="aiTitleMappingStatus" class="srcarray-editor-ai-status ai-mapping-idle" aria-live="polite">Not run yet</p>
                                 <div class="srcarray-editor-generate dev-only">
                                     <label class="srcarray-editor-label">
@@ -324,7 +388,7 @@
                             <div id="greenMappingScaffoldWrap" class="green-mapping-scaffold" hidden>
                                 <details open>
                                     <summary class="green-mapping-summary">Chapter Matches (check &amp; fix)</summary>
-                                    <p class="green-mapping-hint">Here is each chapter title screen the AI found in the video and the menu chapter it matched it to. Use the dropdown to fix any wrong matches, then save from the box in the bottom-right corner. Each matched chapter becomes a clickable link that jumps straight to that spot in the video. Leave a row set to <em>&mdash; none &mdash;</em> if it shouldn't link anywhere. The <strong>reviewed</strong> checkbox is just a note to yourself &mdash; it doesn't change anything.</p>
+                                    <p class="green-mapping-hint">Each row is a chapter screen found in the video. Pick the menu chapter it should open, or leave it as <em>— none —</em> if it should not be a link. Then save from the box in the bottom-right corner. A saved link is live for students. It does not prove that every chapter is correct. The reviewed checkbox is only a note to yourself.</p>
                                     <div class="green-mapping-table-wrap">
                                         <table class="green-mapping-table">
                                             <thead>
@@ -390,25 +454,65 @@
                                     <pre id="legacyInvalidRowsPre" class="legacy-invalid-pre"></pre>
                                 </details>
                             </div>
-                            <p id="srcArrayEditorEmpty" class="srcarray-editor-empty">Pick a lesson that has a video attached to see and edit its pauses and chapters.</p>
+                            <p id="srcArrayEditorEmpty" class="srcarray-editor-empty">Attach a file in Step 2, then scan it here to build the pause list.</p>
                         </div>
                     </div>
-                    <div id="hintVideosCallout" class="hint-videos-callout" hidden>
-                        <span class="hint-videos-arrow" aria-hidden="true">↓</span>
-                        <p class="hint-videos-msg">Upload a video to see chapters mapped.</p>
+
+
                     </div>
-                    <div id="videosCard" class="collapsible-card collapsed">
-                        <button type="button" class="collapsible-card-header" id="videosCardToggle" aria-expanded="false" aria-controls="videosCardBody">
-                            <span class="collapsible-card-title">Available Videos <span id="videosCount" class="videos-count"></span></span>
-                            <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                </section>
+                <section id="stepChapters" class="workflow-step collapsible-card collapsed">
+                    <button type="button" class="collapsible-card-header workflow-step-header" id="stepChaptersToggle" aria-expanded="false" aria-controls="stepChaptersBody">
+                        <span class="workflow-step-num">4</span>
+                        <span class="collapsible-card-title">Configure chapter links</span>
+                        <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                    </button>
+                    <div id="stepChaptersBody" class="collapsible-card-body workflow-step-body" hidden>
+                        <p class="workflow-step-lead">Match each chapter screen to a menu chapter, and edit chapter names. Saving makes those links live. It does not prove every match is right, and it does not mark the lesson as checked.</p>
+                        <div id="chapterToolsMount" class="chapter-tools-mount"></div>
+                        <div id="chapterNamesSlot" class="chapter-names-slot">
+                            <p class="placeholder">Select a lesson, then load its chapter names.</p>
+                        </div>
+
+                    </div>
+                </section>
+                <section id="stepMenu" class="workflow-step collapsible-card collapsed">
+                    <button type="button" class="collapsible-card-header workflow-step-header" id="stepMenuToggle" aria-expanded="false" aria-controls="stepMenuBody">
+                        <span class="workflow-step-num">5</span>
+                        <span class="collapsible-card-title">Organize the menu</span>
+                        <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                    </button>
+                    <div id="stepMenuBody" class="collapsible-card-body workflow-step-body" hidden>
+                        <p class="workflow-step-lead">Change the student menu: order, names, which lessons show, and which section they sit in. This applies to both With Text and Without Text. It does not attach videos.</p>
+                        <p class="workflow-unsupported">This panel cannot reorder the chapter buttons on a lesson page, and it cannot switch a lesson between one, two, and three columns. Those layouts are part of each lesson page and are not stored as an admin setting.</p>
+                        <button id="editMenuBtn" class="btn btn-primary" title="Reorder, rename, hide, or move lessons in the student menu">
+                            <span class="btn-label">Edit Menu</span>
                         </button>
-                        <div id="videosCardBody" class="collapsible-card-body" hidden>
-                            <div id="videosList" class="videos-list">
-                                <p class="placeholder">Click "Load Lessons &amp; Videos" at the top to see your uploaded videos here.</p>
-                            </div>
-                        </div>
+                        <p class="workflow-step-note">Edit Menu has its own Save. The student menu changes as soon as that Save succeeds. Closing the window without saving leaves the menu as it was. Renames made here apply to both versions. The name field in Step 2 changes only the version you are editing.</p>
+
                     </div>
-                </div>
+                </section>
+                <section id="stepPreview" class="workflow-step collapsible-card collapsed">
+                    <button type="button" class="collapsible-card-header workflow-step-header" id="stepPreviewToggle" aria-expanded="false" aria-controls="stepPreviewBody">
+                        <span class="workflow-step-num">6</span>
+                        <span class="collapsible-card-title">Preview and verify</span>
+                        <svg class="collapsible-card-chevron heroicon" width="20" height="20" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
+                    </button>
+                    <div id="stepPreviewBody" class="collapsible-card-body workflow-step-body" hidden>
+                        <p class="workflow-step-lead">Open the real student pages in a new tab. This admin page stays put, including anything you have not saved. Students see the last successful save, not unsaved typing.</p>
+                        <div id="previewSummary" class="preview-summary">
+                            <p class="placeholder">Select a lesson to see what is already saved for it.</p>
+                        </div>
+                        <div class="preview-actions">
+                            <button type="button" id="previewLessonBtn" class="btn btn-primary"><span class="btn-label">Open this lesson</span></button>
+                            <button type="button" id="previewOtherVersionBtn" class="btn btn-secondary"><span class="btn-label">Open the other version</span></button>
+                            <button type="button" id="previewTextMenuBtn" class="btn btn-secondary"><span class="btn-label">With Text menu</span></button>
+                            <button type="button" id="previewNoTextMenuBtn" class="btn btn-secondary"><span class="btn-label">Without Text menu</span></button>
+                        </div>
+                        <p class="workflow-step-note">Visually checked is not recorded anywhere. Opening the page is how you verify it. Saved chapter links are not the same as a lesson you have looked at.</p>
+
+                    </div>
+                </section>
             </div>
 
             <footer class="dashboard-footer">
@@ -470,7 +574,7 @@
                         A lesson on the student menu is one video plus a clickable chapter list. The student can watch straight through, or click a chapter to jump to that part. At certain moments the video pauses and waits for a click before continuing. Some sections replay until the student clicks. Those behaviors are not guessed at playback time. They come from this panel, from the list you save for that lesson.
                     </p>
                     <p>
-                        Each lesson exists in two independent versions: <strong>With Text</strong> (words appear on screen) and <strong>Without Text</strong> (no on-screen words). They are separate videos, separate scans, and separate saves. Finishing one does not change the other. The left sidebar switch decides which version you are editing. Set it before you upload, attach, scan, or save.
+                        Each lesson exists in two independent versions: <strong>With Text</strong> (words appear on screen) and <strong>Without Text</strong> (no on-screen words). They are separate videos, separate scans, and separate saves. Finishing one does not change the other. The version switch in Step 1 decides which copy you are editing. Set it before you upload, attach, scan, or save.
                     </p>
 
                     <h2 id="guide-color-screens">How the colored screens in the video work</h2>
@@ -507,8 +611,8 @@
                         <li><strong>How To Use This</strong> opens this guide full-screen. Minimize keeps it in a side tray while you work. Expand brings it back to full-screen. × closes it.</li>
                         <li><strong>What's New</strong> is a running list of what changed in the panel. It is history, not instructions.</li>
                         <li><strong>Roadmap</strong> is what is planned next, plus contact details if something is broken.</li>
-                        <li><strong>Edit Menu</strong> changes the student menu itself: order, names, which lessons show, which section they sit in. That is separate from attaching videos. See the Edit Menu section below.</li>
-                        <li><strong>View Student Menu</strong> opens the live menu students use, in a new tab. Use it after you save, to click a couple of chapters and confirm they jump to the right spots and the pauses feel right.</li>
+                        <li><strong>Edit Menu</strong> is in Step 5. It changes the student menu itself: order, names, which lessons show, which section they sit in. That is separate from attaching videos.</li>
+                        <li><strong>View Student Menu</strong> opens the live With Text menu in a new tab. Step 6 also opens the selected lesson and the Without Text menu. Use it after you save. Unsaved typing on this page is not what students see.</li>
                         <li><strong>My Account</strong> shows the email you are signed in as, and is where you log out.</li>
                     </ul>
 
@@ -529,9 +633,9 @@
                         Progress and results still appear as a small message in the bottom-right corner. For a multi-file upload, watch the Video ingest panel instead of clicking Upload Video again. Scanning a long video can take several minutes.
                     </p>
 
-                    <h2 id="guide-sidebar">The left sidebar: finding and choosing a lesson</h2>
+                    <h2 id="guide-sidebar">Step 1: finding and choosing a lesson</h2>
                     <p>
-                        The sidebar is the table of contents for this panel. You always work on one lesson at a time, for one version at a time. Click a lesson name to select it. The gray highlight is the selected lesson. Everything on the right then belongs to that lesson and that version.
+                        Step 1 is the table of contents. You always work on one lesson at a time, for one version at a time. Click a lesson name to select it. The gray highlight is the selected lesson. The banner at the top keeps that lesson and version visible while you open the other steps. You do not have to start over to edit a lesson that already exists.
                     </p>
                     <h3>Which version?</h3>
                     <p>
@@ -553,7 +657,7 @@
                         Some sections have a name field. Change it, then save from the box that appears in the bottom-right corner. That renames the section as it appears in the menu. It does not delete the section or move lessons.
                     </p>
                     <p>
-                        The small arrow at the top of the sidebar collapses the whole list so the working area on the right is wider.
+                        The arrow by the lesson list collapses that list. The step header collapses the whole step. Collapsing a step does not erase what you typed.
                     </p>
 
                     <h2 id="guide-lesson-video">Lesson &amp; Video</h2>
@@ -628,11 +732,11 @@
                     <ul>
                         <li><strong>Reorder</strong> with the up and down controls on a section or lesson.</li>
                         <li><strong>Rename</strong> by editing the name field.</li>
-                        <li><strong>Hide / show</strong> so a lesson or section stays in the system but does not appear for students. You can still select hidden lessons in the admin sidebar.</li>
+                        <li><strong>Hide / show</strong> so a lesson or section stays in the system but does not appear for students. You can still select hidden lessons in Step 1.</li>
                         <li><strong>Move</strong> a lesson to another section with the dropdown on that row.</li>
                         <li><strong>+ Add section</strong> creates an empty section you can rename and move lessons into.</li>
                         <li><strong>Reset to default</strong> throws away the overlay and restores the original menu. This is not a small undo. Do not use it unless you mean it.</li>
-                        <li><strong>Save</strong> in the Edit Menu footer is what actually publishes the structure. If you close the window without saving, those edits are not live.</li>
+                        <li><strong>Save</strong> in the Edit Menu footer is what makes the menu structure live. There is no second publish step. If you close the window without saving, those edits are not live.</li>
                     </ul>
 
                     <h2 id="guide-students">What students see after you save</h2>
@@ -686,14 +790,14 @@
                             <span class="inst-step-num inst-step-num--1">1</span>
                             <div class="inst-step-body">
                                 <strong>Set Which version?</strong>
-                                <p>With Text or Without Text in the left sidebar. Everything after this applies only to that copy. Finishing one does not copy to the other.</p>
+                                <p>In Step 1, choose With Text or Without Text. Everything after this applies only to that copy. Finishing one does not copy to the other.</p>
                             </div>
                         </li>
                         <li>
                             <span class="inst-step-num inst-step-num--2">2</span>
                             <div class="inst-step-body">
                                 <strong>Choose a lesson</strong>
-                                <p>Click it in the left list. Use search or Needs Video if the list is long. The gray highlight is the lesson you are editing.</p>
+                                <p>Click it in Step 1. Use search or Needs a file if the list is long. The banner shows the lesson you are editing.</p>
                             </div>
                         </li>
                         <li>
@@ -749,7 +853,7 @@
 
                     <h2 id="guide-before">Before you start</h2>
                     <p>
-                        You should already be logged in. The lesson list loads by itself. Decide whether you are working on <strong>With Text</strong> or <strong>Without Text</strong> and set that switch in the left sidebar first. Everything you do applies only to that version.
+                        You should already be logged in. The lesson list loads by itself. Decide whether you are working on <strong>With Text</strong> or <strong>Without Text</strong> and set that switch in Step 1 first. Everything you do applies only to that version. You can open any later step without repeating the ones you already finished.
                     </p>
 
                     <h2 id="guide-steps">The steps</h2>
@@ -765,7 +869,7 @@
                             <span class="inst-step-num inst-step-num--2">2</span>
                             <div class="inst-step-body">
                                 <strong>Choose a lesson</strong>
-                                <p>Click it in the left list. Use search or Needs Video if the list is long.</p>
+                                <p>Click it in Step 1. Use search or Needs a file if the list is long.</p>
                             </div>
                         </li>
                         <li>
@@ -1004,7 +1108,7 @@
             <button class="modal-close" data-close-modal aria-label="Close">&times;</button>
             <div class="menu-structure-header">
                 <h2 id="menuStructureTitle">Edit Menu</h2>
-                <p class="menu-structure-subtitle">Reorder, hide, rename, and move lessons between sections. Changes apply to both the With Text and Without Text menus. Nothing is deleted &mdash; hidden items can be shown again, and Reset restores the original order.</p>
+                <p class="menu-structure-subtitle">Reorder, hide, rename, and move lessons between sections. Names saved here apply to both the With Text and Without Text menus. Nothing is deleted. Hidden items can be shown again, and Reset restores the original order. This Save is live for students immediately. It does not change chapter-button columns inside a lesson.</p>
             </div>
             <div class="modal-body menu-structure-body" id="menuStructureBody">
                 <p class="placeholder">Loading menu...</p>

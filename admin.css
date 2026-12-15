@@ -5912,5 +5912,378 @@ body.admin-hints #uploadVideoBtn.hint-upload-btn .btn-label {
     margin-bottom: 0;
 }
 
+/* Vertical admin workflow. These rules sit last so they win over earlier layout generations. */
+.admin-workflow {
+    overflow-x: hidden;
+}
+
+.admin-workflow .dashboard-header {
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    align-items: flex-start;
+}
+
+.admin-workflow .header-buttons {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.admin-workflow .header-buttons .btn {
+    white-space: normal;
+    text-align: center;
+}
+
+.admin-workflow .dashboard-content {
+    min-width: 0;
+    max-width: 100%;
+    padding-bottom: 5rem;
+}
+
+.admin-workflow .controls-section {
+    flex-wrap: wrap;
+}
+
+.admin-workflow .admin-inventory,
+.admin-workflow .selected-lesson-banner,
+.admin-workflow .workflow-step,
+.admin-workflow .admin-live-note {
+    margin: 0.75rem 1rem 0;
+}
+
+.admin-inventory-title,
+.workflow-step-lead,
+.admin-inventory-note,
+.admin-live-note,
+.workflow-step-note,
+.workflow-unsupported,
+.variant-dot-legend,
+.process-plain-status {
+    line-height: 1.45;
+}
+
+.admin-inventory-title {
+    margin: 0 0 0.35rem;
+    font-size: 1.15rem;
+}
+
+.admin-inventory-note,
+.admin-live-note,
+.workflow-step-lead,
+.workflow-step-note,
+.variant-dot-legend {
+    margin: 0 0 0.75rem;
+    color: #c5ced8;
+    font-size: 0.92rem;
+}
+
+.admin-live-note {
+    padding: 0.55rem 0.75rem;
+    background: #243044;
+    border: 1px solid #3d5270;
+    border-radius: 6px;
+}
+
+.admin-inventory {
+    padding: 0.9rem 1rem 1rem;
+    background: #22262b;
+    border: 1px solid #393939;
+    border-radius: 8px;
+}
+
+.inventory-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+    gap: 0.6rem;
+}
+
+.inventory-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    background: #1b1e22;
+    border: 1px solid #393939;
+    border-radius: 6px;
+}
+
+.inventory-card-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #9aa6b2;
+}
+
+.inventory-card-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #f4f6f8;
+}
+
+.inventory-card-detail {
+    font-size: 0.8rem;
+    color: #c5ced8;
+}
+
+.inventory-attention {
+    margin-top: 0.85rem;
+}
+
+.inventory-attention h3 {
+    margin: 0.7rem 0 0.2rem;
+    font-size: 0.95rem;
+}
+
+.inventory-attention p {
+    margin: 0;
+    color: #d5dde6;
+    font-size: 0.9rem;
+}
+
+.selected-lesson-banner {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: 0.55rem 0.75rem;
+    background: #243044;
+    border: 1px solid #3d5270;
+    border-radius: 8px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.selected-lesson-banner-empty,
+.selected-lesson-banner-meta,
+.selected-lesson-banner-facts {
+    margin: 0;
+    color: #d5dde6;
+    font-size: 0.9rem;
+}
+
+.selected-lesson-banner-name {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.selected-lesson-banner-meta {
+    margin-top: 0.1rem;
+}
+
+.selected-lesson-banner-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.85rem;
+    margin-top: 0.35rem;
+    padding-left: 0;
+    list-style: none;
+}
+
+.selected-lesson-banner-facts li:not(:last-child)::after {
+    content: "·";
+    margin-left: 0.85rem;
+    color: #8ea0b5;
+}
+
+.workflow-step {
+    scroll-margin-top: 7rem;
+}
+
+.workflow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+.workflow-step-header {
+    gap: 0.6rem;
+}
+
+.workflow-step-num {
+    flex: 0 0 auto;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0f62fe;
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.workflow-step-body {
+    min-width: 0;
+}
+
+.workflow-unsupported {
+    margin: 0 0 0.75rem;
+    padding: 0.65rem 0.75rem;
+    background: #2a241c;
+    border-left: 3px solid #f1c21b;
+    color: #f4e7c3;
+    font-size: 0.9rem;
+}
+
+.process-plain-status,
+.lesson-video-summary,
+.preview-summary,
+.chapter-names-slot,
+.chapter-tools-mount {
+    margin: 0 0 0.85rem;
+    padding: 0.75rem;
+    background: #1b1e22;
+    border: 1px solid #393939;
+    border-radius: 6px;
+}
+
+.lesson-video-row,
+.preview-summary-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    justify-content: space-between;
+    padding: 0.35rem 0;
+    border-top: 1px solid #333;
+    font-size: 0.9rem;
+}
+
+.preview-summary-list {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+}
+
+.preview-summary-title,
+.lesson-video-summary-active,
+.lesson-chapters-title {
+    margin: 0 0 0.4rem;
+}
+
+.preview-actions,
+.step-upload-actions,
+.admin-workflow .assignment-row,
+.admin-workflow .srcarray-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.admin-workflow .assignment-row select,
+.admin-workflow .green-mapping-select,
+.admin-workflow .ms-move-select {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 12rem;
+}
+
+.admin-workflow .lessons-sidebar,
+.admin-workflow .lessons-sidebar.collapsed {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+.admin-workflow .sidebar-tree,
+.admin-workflow .videos-list {
+    max-height: min(28rem, 58vh);
+    overflow: auto;
+}
+
+.admin-workflow .tree-lesson-name {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.variant-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.12rem;
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+}
+
+.variant-dot-key {
+    color: #9aa6b2;
+    margin-left: 0.25rem;
+}
+
+.variant-dot.is-uploaded {
+    color: #42be65;
+}
+
+.variant-dot.is-missing {
+    color: #f1c21b;
+}
+
+.admin-workflow .srcarray-editor-table-wrap,
+.admin-workflow .green-mapping-table-wrap,
+.admin-workflow .red-detection-table-wrap,
+.admin-workflow .green-detection-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.admin-workflow .filter-buttons,
+.admin-workflow .variant-toggle {
+    flex-wrap: wrap;
+}
+
+.admin-workflow .chapter-tools-mount .srcarray-editor-ai-status,
+.admin-workflow #aiTitleMappingBtn {
+    margin-bottom: 0.5rem;
+}
+
+.admin-workflow .dashboard-footer {
+    margin: 1rem;
+}
+
+@media (max-width: 720px) {
+    .admin-workflow .dashboard-header,
+    .admin-workflow .controls-section,
+    .admin-workflow .preview-actions,
+    .admin-workflow .step-upload-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .admin-workflow .dashboard-header-logo {
+        max-width: 100%;
+    }
+
+    .admin-workflow .header-buttons,
+    .admin-workflow .header-buttons .btn,
+    .admin-workflow .controls-section .btn,
+    .admin-workflow .step-upload-actions .btn,
+    .admin-workflow .preview-actions .btn,
+    .admin-workflow #editMenuBtn {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .admin-workflow .admin-inventory,
+    .admin-workflow .selected-lesson-banner,
+    .admin-workflow .workflow-step,
+    .admin-workflow .admin-live-note,
+    .admin-workflow .dashboard-footer {
+        margin-left: 0.5rem;
+        margin-right: 0.5rem;
+    }
+
+    .admin-workflow .workflow-step-header {
+        align-items: flex-start;
+    }
+
+    .admin-workflow .lesson-video-row,
+    .admin-workflow .preview-summary-list li {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
 
 

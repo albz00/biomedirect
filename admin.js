@@ -295,7 +295,7 @@ function setupEventListeners() {
     const viewMainMenuBtn = document.getElementById('viewMainMenuBtn');
     if (viewMainMenuBtn) {
         viewMainMenuBtn.addEventListener('click', () => {
-            window.location.href = 'TextT/CentralMenuT.html';
+            window.open('TextT/CentralMenuT.html', '_blank', 'noopener');
         });
     }
 
@@ -587,6 +587,7 @@ function setupEventListeners() {
     }
 
     setupSrcArrayEditorListeners();
+    setupWorkflowSteps();
     setupDevModeToggle();
     setupAdminHints();
     setupAdminSaveDock();
@@ -1171,14 +1172,30 @@ function videoEntryPath(entry) {
     return `videos/${folder}${entry.name}`;
 }
 
+function assignedVideoPathSet() {
+    const assignedPaths = new Set();
+    lessonsData.forEach((lesson) => {
+        const variants = lesson && lesson.variants;
+        if (variants) {
+            ['t', 'x'].forEach((key) => {
+                const slice = variants[key];
+                if (!slice || !slice.hasVideo) return;
+                const path = slice.currentPath || '';
+                if (/^videos\//.test(path)) assignedPaths.add(path);
+            });
+            return;
+        }
+        if (lesson && lesson.hasVideo) {
+            const path = lesson.currentPath || '';
+            if (/^videos\//.test(path)) assignedPaths.add(path);
+        }
+    });
+    return assignedPaths;
+}
+
 function getAssignedVideoCount() {
     if (!lessonsData.length || !availableVideos.length) return 0;
-    const assignedPaths = new Set();
-    lessonsData.forEach(lesson => {
-        const path = lesson.currentPath || '';
-        if (/^videos\//.test(path)) assignedPaths.add(path);
-    });
-    // Count how many of the *available* videos (in Storage) are tied to at least one lesson
+    const assignedPaths = assignedVideoPathSet();
     return availableVideos.filter((entry) => assignedPaths.has(videoEntryPath(entry))).length;
 }
 
@@ -1196,8 +1213,10 @@ async function displayAvailableVideos() {
     }
 
     if (availableVideos.length === 0) {
-        videosList.innerHTML = '<p class="placeholder">No videos uploaded yet. Use "Upload Video" at the top to add some.</p>';
+        videosList.innerHTML = '<p class="placeholder">No videos uploaded yet. Use Upload Video in Step 2 to add some.</p>';
         updateVideosCountDisplay();
+        renderAdminInventory();
+        updateWorkflowContext();
         return;
     }
 
@@ -1229,6 +1248,8 @@ async function displayAvailableVideos() {
             ${list.length ? list.map(renderItem).join('') : '<p class="placeholder videos-group-empty">None yet</p>'}
         </div>`;
     videosList.innerHTML = group('With Text', textVideos) + group('Without Text', noTextVideos);
+    renderAdminInventory();
+    updateWorkflowContext();
 
     // Preview click (video row, or Preview button)
     videosList.querySelectorAll('.video-item-preview').forEach(btn => {
@@ -1711,6 +1732,7 @@ function renderIngestQueueFromJobs(jobs, batchData) {
             return `<li class="ingest-queue-item ${stateClass}"><span class="ingest-queue-item-name" title="${escapeHtmlAdmin(job.fileName || '')}">${escapeHtmlAdmin(job.fileName || job.id)}</span><span class="ingest-queue-item-status">${escapeHtmlAdmin(label)}</span>${err}</li>`;
         }).join('');
     }
+    renderAdminInventory();
 }
 
 function listenToIngestBatch(batchId) {
@@ -2112,7 +2134,9 @@ async function scanLessons() {
         const totalCount = lessonsData.length;
         
         updateVideosCountDisplay();
-        setStatus(`Loaded ${totalCount} lessons — ${missingCount} still need a video, ${totalCount - missingCount} have one`, 
+        renderAdminInventory();
+        updateWorkflowContext();
+        setStatus(`Loaded ${totalCount} lessons — ${missingCount} still need a file for this version, ${totalCount - missingCount} have a file uploaded`,
                   missingCount > 0 ? 'error' : 'success');
     } catch (error) {
         console.error('Error scanning lessons:', error);
@@ -2195,6 +2219,13 @@ function getFilteredLessons() {
     });
 }
 
+function variantFileDots(lesson) {
+    const tOn = !!(lesson && lesson.variants && lesson.variants.t && lesson.variants.t.hasVideo);
+    const xOn = !!(lesson && lesson.variants && lesson.variants.x && lesson.variants.x.hasVideo);
+    const dot = (on, name) => `<span class="variant-dot ${on ? 'is-uploaded' : 'is-missing'}" title="${name}: ${on ? 'file uploaded' : 'no file yet'}">${on ? '●' : '○'}</span>`;
+    return `<span class="variant-dots" aria-label="With Text ${tOn ? 'file uploaded' : 'no file yet'}. Without Text ${xOn ? 'file uploaded' : 'no file yet'}."><span class="variant-dot-key">T</span>${dot(tOn, 'With Text')}<span class="variant-dot-key">X</span>${dot(xOn, 'Without Text')}</span>`;
+}
+
 function renderSidebarTree() {
     const treeEl = document.getElementById('sidebarTree');
     if (!treeEl) return;
@@ -2249,7 +2280,7 @@ function renderSidebarTree() {
                 const variantTag = isSelected
                     ? `<span class="tree-lesson-variant">${currentVariant === 'x' ? 'No-Text' : 'Text'}</span>`
                     : '';
-                return `<div class="tree-lesson ${statusClass}${selectedClass}" data-lesson-id="${lesson.lessonId}" onclick="selectLesson('${escId}')"><span class="tree-lesson-status">${status}</span><span class="tree-lesson-name">${safeLessonName}</span>${variantTag}</div>`;
+                return `<div class="tree-lesson ${statusClass}${selectedClass}" data-lesson-id="${lesson.lessonId}" onclick="selectLesson('${escId}')"><span class="tree-lesson-status">${status}</span><span class="tree-lesson-name">${safeLessonName}</span>${variantFileDots(lesson)}${variantTag}</div>`;
             }).join('');
         const pendingSection = pendingSectionDisplayNames[section.originalSection];
         const sectionInputValue = String(pendingSection != null ? pendingSection : section.sectionName)
@@ -2421,7 +2452,7 @@ function renderSidebarTreeStructured(treeEl, filteredLessons) {
                 ? `<span class="tree-lesson-variant">${currentVariant === 'x' ? 'No-Text' : 'Text'}</span>`
                 : '';
             const hiddenBadge = ls.hidden ? '<span class="tree-hidden-badge">Hidden</span>' : '';
-            return `<div class="tree-lesson ${statusClass}${selectedClass}${hiddenClass}" data-lesson-id="${lesson.lessonId}" onclick="selectLesson('${escId}')"><span class="tree-lesson-status">●</span><span class="tree-lesson-name">${safeLessonName}</span>${hiddenBadge}${variantTag}</div>`;
+            return `<div class="tree-lesson ${statusClass}${selectedClass}${hiddenClass}" data-lesson-id="${lesson.lessonId}" onclick="selectLesson('${escId}')"><span class="tree-lesson-status">●</span><span class="tree-lesson-name">${safeLessonName}</span>${variantFileDots(lesson)}${hiddenBadge}${variantTag}</div>`;
         }).join('');
 
         if (!rows && searching) return '';
@@ -2703,14 +2734,18 @@ async function displaySelectedLesson() {
     const panel = document.getElementById('lessonDetail');
     if (!panel) return;
     if (!selectedLessonId) {
-        panel.innerHTML = '<p class="placeholder">Select a lesson from the tree</p>';
+        panel.innerHTML = '<p class="placeholder">Select a lesson in Step 1.</p>';
+        placeChapterNamesEditor();
         updateAdminHints();
+        updateWorkflowContext();
         return;
     }
     const lesson = lessonsData.find(l => l.lessonId === selectedLessonId);
     if (!lesson) {
         panel.innerHTML = '<p class="placeholder">Lesson not found</p>';
+        placeChapterNamesEditor();
         updateAdminHints();
+        updateWorkflowContext();
         return;
     }
     let forceFirstChapterStartAtZero = false;
@@ -2723,12 +2758,14 @@ async function displaySelectedLesson() {
         console.warn('Could not load lesson playback settings:', err);
     }
     panel.innerHTML = getLessonCardHTML(lesson, { forceFirstChapterStartAtZero });
+    placeChapterNamesEditor();
     updateAdminHints();
+    updateWorkflowContext();
 }
 
 function getLessonCardHTML(lesson, playbackOpts) {
     const statusClass = lesson.hasVideo ? 'has-video' : 'missing';
-    const statusText = lesson.hasVideo ? 'Has Video' : 'Needs Video';
+    const statusText = lesson.hasVideo ? 'File uploaded' : 'Needs a file';
     const forceAtZero = playbackOpts && playbackOpts.forceFirstChapterStartAtZero === true;
     const forceAtZeroChecked = forceAtZero ? ' checked' : '';
     const videoOptions = availableVideos.map(entry => {
@@ -2768,12 +2805,12 @@ function getLessonCardHTML(lesson, playbackOpts) {
             <div class="lesson-assignment">
                 <div class="lesson-metadata-edit">
                     <div class="metadata-row">
-                        <label for="name-input-${lesson.lessonId}">Lesson Name:</label>
+                        <label for="name-input-${lesson.lessonId}">Name on this version:</label>
                         <input type="text" id="name-input-${lesson.lessonId}" value="${nameInputValue}">
                     </div>
-                    <p class="lesson-name-hint">Save from the box in the bottom-right corner.</p>
+                    <p class="lesson-name-hint">This changes only the version you are editing. Save from the box in the bottom-right corner. Step 5 renames both versions together.</p>
                 </div>
-                <h4 class="lesson-attach-title">Attach a video to this lesson</h4>
+                <h4 class="lesson-attach-title">Attach a file to this version</h4>
                 <div class="assignment-row">
                     <select id="video-select-${lesson.lessonId}">
                         <option value="">${lesson.hasVideo ? 'Change video...' : 'Select a video...'}</option>
@@ -2784,7 +2821,7 @@ function getLessonCardHTML(lesson, playbackOpts) {
                     <button type="button" class="btn btn-danger btn-sm dev-only" onclick="resetLessonForReattach('${escId}', this)" title="Detach the current video AND wipe all timeline/detection data so you can attach or upload a fresh video. Chapter metadata is kept."><span class="btn-label">Reset for reattach</span></button>
                     <!-- Regenerate-from-yellow disabled now that generation handles yellow in a single path -->
                 </div>
-                <p class="lesson-attach-hint">After attaching a video, open <strong>Video Pauses &amp; Chapters</strong> below and click <strong>Scan Video</strong>.</p>
+                <p class="lesson-attach-hint">Attaching a file does not scan it. Open Step 3 and click <strong>Scan Video</strong> after you attach or change the file.</p>
                 <div class="lesson-playback-settings dev-only">
                     <h4 class="lesson-playback-settings-title">Playback (temporary)</h4>
                     <label class="lesson-playback-settings-label">
@@ -2793,10 +2830,11 @@ function getLessonCardHTML(lesson, playbackOpts) {
                     </label>
                     <p class="lesson-playback-settings-hint">Freeze markers (yellow/green) still control stop/resume. This only fixes lesson entry when title mapping is not ready. Save from the bottom-right box.</p>
                 </div>
-                <div class="lesson-chapters-block dev-only">
-                    <button type="button" class="btn btn-secondary btn-chapters" onclick="showChaptersForLesson('${escId}')"><span class="btn-label">Show chapters</span></button>
+                <div class="lesson-chapters-block">
+                    <h4 class="lesson-chapters-title">Chapter names</h4>
+                    <p class="chapters-toolbar-hint">These are the names on the student chapter buttons. Loading them does not change timings. Edits save from the bottom-right box.</p>
+                    <button type="button" class="btn btn-secondary btn-chapters" onclick="showChaptersForLesson('${escId}')"><span class="btn-label">Load chapter names</span></button>
                     <div id="chapters-container-${lesson.lessonId}" class="chapters-container" style="display:none;">
-                        <p class="chapters-toolbar-hint">Chapter name edits save from the bottom-right box.</p>
                         <div id="chapters-edit-list-${lesson.lessonId}" class="chapters-edit-list"></div>
                     </div>
                 </div>
@@ -2814,6 +2852,7 @@ function selectLesson(lessonId) {
     renderSidebarTree();
     displaySelectedLesson();
     refreshSrcArrayEditor();
+    openWorkflowStep('stepUpload');
     const treeEl = document.getElementById('sidebarTree');
     if (treeEl) {
         const node = treeEl.querySelector(`.tree-lesson[data-lesson-id="${lessonId}"]`);
@@ -3720,6 +3759,7 @@ async function refreshSrcArrayEditor() {
         renderMarkerModelContextPanel(null);
         if (statusEl) statusEl.textContent = '';
         resetAiTitleMappingPanel();
+        updateWorkflowContext();
         return;
     }
     if (statusEl) statusEl.textContent = 'Loading…';
@@ -3751,6 +3791,7 @@ async function refreshSrcArrayEditor() {
             timelineReview,
             yellowDetection,
             greenDetection,
+            greenMenuMapping,
             redDetection,
             markerModelContext,
             yellowScreenEvents,
@@ -3813,6 +3854,7 @@ async function refreshSrcArrayEditor() {
         renderMarkerModelContextPanel(null);
         if (statusEl) statusEl.textContent = 'Error loading';
     }
+    updateWorkflowContext();
 }
 
 function setupCollapsibleCard(cardId, toggleId, bodyId) {
@@ -3825,6 +3867,295 @@ function setupCollapsibleCard(cardId, toggleId, bodyId) {
         body.hidden = collapsed;
         toggleBtn.setAttribute('aria-expanded', !collapsed);
     });
+}
+
+function openWorkflowStep(stepId) {
+    const card = document.getElementById(stepId);
+    const body = document.getElementById(stepId + 'Body');
+    const toggle = document.getElementById(stepId + 'Toggle');
+    if (!card || !body || !toggle) return;
+    card.classList.remove('collapsed');
+    body.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+}
+
+function placeChapterNamesEditor() {
+    const slot = document.getElementById('chapterNamesSlot');
+    if (!slot) return;
+    const block = document.querySelector('#lessonDetail .lesson-chapters-block');
+    if (!block) {
+        if (!selectedLessonId) {
+            slot.innerHTML = '<p class="placeholder">Select a lesson, then load its chapter names.</p>';
+        }
+        return;
+    }
+    slot.replaceChildren(block);
+}
+
+function mountWorkflowNodes() {
+    const mount = document.getElementById('chapterToolsMount');
+    if (!mount || mount.dataset.mounted === '1') return;
+    const instr = document.getElementById('aiMappingInstructions');
+    const nodes = [
+        document.getElementById('aiTitleMappingBtn'),
+        document.getElementById('aiTitleMappingStatus'),
+        instr ? instr.closest('label') : null,
+        document.getElementById('aiTitleMappingResults'),
+        document.getElementById('greenMappingScaffoldWrap'),
+    ];
+    nodes.forEach((node) => {
+        if (node) mount.appendChild(node);
+    });
+    mount.dataset.mounted = '1';
+}
+
+function setupWorkflowSteps() {
+    ['stepSelect', 'stepUpload', 'stepProcess', 'stepChapters', 'stepMenu', 'stepPreview'].forEach((id) => {
+        setupCollapsibleCard(id, id + 'Toggle', id + 'Body');
+    });
+    mountWorkflowNodes();
+    const openPreview = (url) => {
+        if (!url) {
+            setStatus('Select a lesson first.', 'error');
+            return;
+        }
+        window.open(url, '_blank', 'noopener');
+    };
+    const selected = () => lessonsData.find((l) => l.lessonId === selectedLessonId);
+    const bind = (id, fn) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', fn);
+    };
+    bind('previewLessonBtn', () => {
+        const lesson = selected();
+        openPreview(lesson && lesson.path);
+    });
+    bind('previewOtherVersionBtn', () => {
+        const lesson = selected();
+        if (!lesson || !lesson.variants) {
+            openPreview(null);
+            return;
+        }
+        const other = currentVariant === 'x' ? lesson.variants.t : lesson.variants.x;
+        openPreview(other && other.path);
+    });
+    bind('previewTextMenuBtn', () => openPreview('TextT/CentralMenuT.html'));
+    bind('previewNoTextMenuBtn', () => openPreview('TextX/CentralMenuX.html'));
+}
+
+function pipelinePlain(data, hasFile) {
+    if (!hasFile) return 'No file uploaded for this version, so there is nothing to scan.';
+    if (!data) return 'Scan status is not loaded yet.';
+    if (data.lastGenerateError) {
+        return 'The last scan failed. That failed scan did not replace the saved lesson. Run Scan Video again to retry.';
+    }
+    const pipe = data.timelinePipeline;
+    const rows = Array.isArray(data.srcArray) ? data.srcArray.length : 0;
+    if (!pipe) {
+        if (rows > 0) return 'A pause list is already saved. A separate scan record was not found.';
+        return 'Not scanned yet. A file upload is not a processed video.';
+    }
+    if (pipe.status === 'ok') return 'Video processed. The pause list was built. Check it, then set chapter links.';
+    if (pipe.status === 'no_yellow_detected') return 'The scan finished, but no pause markers were found.';
+    if (pipe.status === 'failed' || pipe.status === 'error') return 'The scan failed. Run Scan Video again to retry.';
+    if (pipe.status === 'unassigned') return 'This file was scanned before it was attached to a lesson.';
+    return 'Scan record: ' + pipe.status;
+}
+
+function chapterPlain(data) {
+    if (!data) return 'Chapter links are not loaded yet.';
+    const events = data.greenDetection && Array.isArray(data.greenDetection.events) ? data.greenDetection.events.length : 0;
+    const by = data.greenMenuMapping && data.greenMenuMapping.byMenuId ? data.greenMenuMapping.byMenuId : null;
+    const saved = by ? Object.keys(by).length : 0;
+    if (!events && !saved) return 'No chapter links saved for this version yet.';
+    if (!saved) return 'Chapter screens were found, but no links are saved yet.';
+    let line = saved + ' chapter link' + (saved === 1 ? '' : 's') + ' saved.';
+    if (events && saved < events) line += ' Some detected screens are not linked.';
+    line += ' Saved links are live. They do not prove every chapter is correct.';
+    return line;
+}
+
+function pipelineShort(data, hasFile) {
+    if (!hasFile) return 'Scan: no file yet';
+    if (!data) return 'Scan: not loaded yet';
+    if (data.lastGenerateError) return 'Scan: last attempt failed';
+    const pipe = data.timelinePipeline;
+    const rows = Array.isArray(data.srcArray) ? data.srcArray.length : 0;
+    if (!pipe) return rows > 0 ? 'Scan: pause list saved' : 'Scan: not scanned yet';
+    if (pipe.status === 'ok') return 'Scan: video processed';
+    if (pipe.status === 'no_yellow_detected') return 'Scan: no pause markers found';
+    if (pipe.status === 'failed' || pipe.status === 'error') return 'Scan: failed';
+    if (pipe.status === 'unassigned') return 'Scan: scanned before attach';
+    return 'Scan: ' + pipe.status;
+}
+
+function chapterShort(data) {
+    if (!data) return 'No chapter links loaded yet.';
+    const events = data.greenDetection && Array.isArray(data.greenDetection.events) ? data.greenDetection.events.length : 0;
+    const by = data.greenMenuMapping && data.greenMenuMapping.byMenuId ? data.greenMenuMapping.byMenuId : null;
+    const saved = by ? Object.keys(by).length : 0;
+    if (!events && !saved) return 'No chapter links saved yet.';
+    if (!saved) return 'Chapter screens found. No chapter links saved yet.';
+    let line = saved + ' chapter link' + (saved === 1 ? '' : 's') + ' saved.';
+    if (events && saved < events) line += ' Some screens are not linked.';
+    return line;
+}
+
+const VISUAL_CHECK_LINE = 'Visually checked: not recorded. Open the student page and look. Nothing stores this check.';
+
+function detectionForSelected() {
+    const data = currentDetectionDataForEditor;
+    if (!data || data.lessonId !== selectedLessonId) return null;
+    return data;
+}
+
+function lessonsNeedingAFile() {
+    return (lessonsData || []).filter((lesson) => {
+        const t = lesson.variants && lesson.variants.t && lesson.variants.t.hasVideo;
+        const x = lesson.variants && lesson.variants.x && lesson.variants.x.hasVideo;
+        return !t || !x;
+    });
+}
+
+function ingestInventoryLine() {
+    const panel = document.getElementById('ingestQueuePanel');
+    const headline = document.getElementById('ingestQueueHeadline');
+    if (!panel || panel.hidden) return 'No upload is running in this browser session. Older jobs are not listed here.';
+    const failed = panel.querySelectorAll('.ingest-queue-item.is-failed').length;
+    const active = panel.querySelectorAll('.ingest-queue-item.is-active').length;
+    const done = panel.querySelectorAll('.ingest-queue-item.is-ok').length;
+    const head = headline && headline.textContent ? headline.textContent.trim() : 'Upload activity is in the corner panel.';
+    let line = head;
+    if (active) line += ' ' + active + ' still uploading or scanning.';
+    if (failed) line += ' ' + failed + ' failed. A failed file is not a finished lesson.';
+    if (done) line += ' ' + done + ' finished this batch. A finished scan is not chapter links, and it is not a visual check.';
+    return line;
+}
+
+function renderAdminInventory() {
+    const host = document.getElementById('adminInventoryBody');
+    if (!host) return;
+    const lessons = lessonsData || [];
+    const total = lessons.length;
+    if (!total && !(availableVideos || []).length) return;
+    const textUploaded = lessons.filter((l) => l.variants && l.variants.t && l.variants.t.hasVideo).length;
+    const noTextUploaded = lessons.filter((l) => l.variants && l.variants.x && l.variants.x.hasVideo).length;
+    const needing = lessonsNeedingAFile();
+    const videos = availableVideos || [];
+    const assignedPaths = assignedVideoPathSet();
+    const assignedCount = videos.filter((entry) => assignedPaths.has(videoEntryPath(entry))).length;
+    const unassigned = Math.max(0, videos.length - assignedCount);
+    const textFiles = videos.filter((v) => v.folder !== 'x').length;
+    const noTextFiles = videos.filter((v) => v.folder === 'x').length;
+    const names = needing.slice(0, 6).map((l) => escapeHtmlAdmin(l.name)).join(', ');
+    const more = needing.length > 6 ? ' and ' + (needing.length - 6) + ' more' : '';
+    const lesson = lessons.find((l) => l.lessonId === selectedLessonId);
+    const data = detectionForSelected();
+    const activeName = currentVariant === 'x' ? 'Without Text' : 'With Text';
+    let openLines = 'Select a lesson to see scan and chapter-link status. The counts above are about files, not finished lessons.';
+    if (lesson) {
+        openLines = escapeHtmlAdmin(lesson.name) + ' · editing ' + activeName + '. '
+            + escapeHtmlAdmin(pipelinePlain(data, !!lesson.hasVideo)) + ' '
+            + escapeHtmlAdmin(chapterPlain(data)) + ' '
+            + VISUAL_CHECK_LINE;
+    }
+    const card = (label, value, detail) => `<div class="inventory-card"><span class="inventory-card-label">${label}</span><span class="inventory-card-value">${value}</span><span class="inventory-card-detail">${detail}</span></div>`;
+    host.innerHTML = `<div class="inventory-grid">
+        ${card('Lessons', String(total), 'Every lesson from the student menu')}
+        ${card('With Text files', textUploaded + ' / ' + total, textUploaded + ' uploaded, ' + (total - textUploaded) + ' still need a file')}
+        ${card('Without Text files', noTextUploaded + ' / ' + total, noTextUploaded + ' uploaded, ' + (total - noTextUploaded) + ' still need a file')}
+        ${card('Need a file', String(needing.length), 'Missing With Text, Without Text, or both')}
+        ${card('Uploaded videos', String(videos.length), textFiles + ' With Text, ' + noTextFiles + ' Without Text')}
+        ${card('Assigned videos', String(assignedCount), unassigned + ' uploaded file' + (unassigned === 1 ? '' : 's') + ' not assigned to a lesson')}
+    </div>
+    <div class="inventory-attention">
+        <h3>Needs a file</h3>
+        <p>${needing.length ? names + more + '. Use Needs a file in Step 1. This is only about missing files.' : 'Every lesson has a file for both versions. A file is not a scanned video.'}</p>
+        <h3>Processing</h3>
+        <p>${escapeHtmlAdmin(ingestInventoryLine())}</p>
+        <h3>Selected lesson</h3>
+        <p>${openLines}</p>
+    </div>`;
+}
+
+function renderLessonVideoSummary() {
+    const el = document.getElementById('lessonVideoSummary');
+    if (!el) return;
+    const lesson = lessonsData.find((l) => l.lessonId === selectedLessonId);
+    if (!lesson) {
+        el.innerHTML = '<p class="placeholder">Select a lesson to see its With Text and Without Text files.</p>';
+        return;
+    }
+    const row = (label, slice) => {
+        if (!slice) return `<div class="lesson-video-row"><span>${label}</span><span>Not loaded</span></div>`;
+        const state = slice.hasVideo ? 'File uploaded' : 'Needs a file';
+        const file = slice.hasVideo ? (slice.currentPath || 'File uploaded') : 'No file yet';
+        return `<div class="lesson-video-row"><span>${label}</span><span>${escapeHtmlAdmin(file)}</span><strong>${state}</strong></div>`;
+    };
+    const active = currentVariant === 'x' ? 'Without Text' : 'With Text';
+    el.innerHTML = `<p class="lesson-video-summary-active">You are editing the <strong>${active}</strong> version. The library below lists every uploaded file, not only this lesson.</p>${row('With Text', lesson.variants && lesson.variants.t)}${row('Without Text', lesson.variants && lesson.variants.x)}`;
+}
+
+function renderPreviewSummary() {
+    const el = document.getElementById('previewSummary');
+    if (!el) return;
+    const lesson = lessonsData.find((l) => l.lessonId === selectedLessonId);
+    if (!lesson) {
+        el.innerHTML = '<p class="placeholder">Select a lesson to see what is already saved for it.</p>';
+        return;
+    }
+    const data = detectionForSelected();
+    const t = lesson.variants && lesson.variants.t;
+    const x = lesson.variants && lesson.variants.x;
+    const active = currentVariant === 'x' ? 'Without Text' : 'With Text';
+    const other = currentVariant === 'x' ? 'With Text' : 'Without Text';
+    const items = [
+        ['Editing', active],
+        ['With Text file', t && t.hasVideo ? 'File uploaded' : 'No file yet'],
+        ['Without Text file', x && x.hasVideo ? 'File uploaded' : 'No file yet'],
+        ['This version processed', pipelinePlain(data, !!lesson.hasVideo)],
+        ['Chapter links', chapterPlain(data)],
+        ['Visually checked', 'Not recorded'],
+    ];
+    el.innerHTML = `<p class="preview-summary-title">${escapeHtmlAdmin(lesson.name)}</p><ul class="preview-summary-list">${items.map(([k, v]) => `<li><span>${escapeHtmlAdmin(k)}</span><span>${escapeHtmlAdmin(v)}</span></li>`).join('')}</ul><p class="workflow-step-note">Open this lesson shows the ${active} page. Open the other version shows ${other}. Both open in a new tab.</p>`;
+}
+
+function renderSelectedLessonBanner() {
+    const el = document.getElementById('selectedLessonBanner');
+    if (!el) return;
+    const lesson = lessonsData.find((l) => l.lessonId === selectedLessonId);
+    if (!lesson) {
+        el.innerHTML = '<p class="selected-lesson-banner-empty">No lesson selected. Open Step 1 and choose one. Later steps stay available; you do not have to start over.</p>';
+        return;
+    }
+    const data = detectionForSelected();
+    const t = lesson.variants && lesson.variants.t;
+    const x = lesson.variants && lesson.variants.x;
+    const active = currentVariant === 'x' ? 'Without Text' : 'With Text';
+    el.innerHTML = `<p class="selected-lesson-banner-name">${escapeHtmlAdmin(lesson.name)}</p>
+        <p class="selected-lesson-banner-meta">${escapeHtmlAdmin(lesson.section || 'Uncategorized')} · Editing <strong>${active}</strong></p>
+        <ul class="selected-lesson-banner-facts">
+            <li>With Text: ${t && t.hasVideo ? 'File uploaded' : 'No file yet'}</li>
+            <li>Without Text: ${x && x.hasVideo ? 'File uploaded' : 'No file yet'}</li>
+            <li>${escapeHtmlAdmin(pipelineShort(data, !!lesson.hasVideo))}</li>
+            <li>${escapeHtmlAdmin(chapterShort(data))}</li>
+            <li>Visually checked: not recorded</li>
+        </ul>`;
+}
+
+function updateWorkflowContext() {
+    renderSelectedLessonBanner();
+    renderAdminInventory();
+    renderLessonVideoSummary();
+    renderPreviewSummary();
+    const plain = document.getElementById('processPlainStatus');
+    if (!plain) return;
+    const lesson = lessonsData.find((l) => l.lessonId === selectedLessonId);
+    if (!lesson) {
+        plain.textContent = 'Select a lesson to see whether its video has been scanned.';
+        return;
+    }
+    plain.textContent = pipelinePlain(detectionForSelected(), !!lesson.hasVideo);
 }
 
 /** Wire the per-section + full Cursor prompt copy buttons. */
@@ -3974,8 +4305,8 @@ function updateAdminHints() {
         const msg = assignCallout.querySelector('.hint-videos-msg');
         if (msg) {
             msg.textContent = selectedLessonId
-                ? 'This lesson has no video. Assign one here, or upload a new file below.'
-                : 'Pick a lesson, then assign a video here.';
+                ? 'This version has no file yet. Assign one here, or upload a file above.'
+                : 'Pick a lesson in Step 1, then assign a file here.';
         }
     }
     if (videosCallout) {
@@ -3983,8 +4314,8 @@ function updateAdminHints() {
         const msg = videosCallout.querySelector('.hint-videos-msg');
         if (msg) {
             msg.textContent = hasVideo
-                ? 'Scan this video in Video Pauses & Chapters above to map chapters.'
-                : 'Upload a video here, then assign it in Lesson & Video above.';
+                ? 'Open Step 3 and scan this file, then match chapters in Step 4.'
+                : 'Upload a file in this step, then attach it to the lesson.';
         }
     }
 }

@@ -257,8 +257,7 @@ button:focus {
 }
 
 .btnHeader{
-	height: auto;
-	min-height: 6vh;
+	height: 6vh;
 	position: relative;
 }
 

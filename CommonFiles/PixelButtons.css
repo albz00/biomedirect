@@ -204,8 +204,6 @@
 
 #btnQuestions.pixelBtn {
     width: var(--px-questions-w);
-    height: auto;
-    min-height: 7.2vh;
 }
 
 #btnFeedback.pixelBtn {
@@ -605,7 +603,6 @@
         white-space: pre-wrap;
     }
     #btnToCentralMenu.pixelBtn,
-    #btnQuestions.pixelBtn,
     #btnFeedback.pixelBtn,
     #btnTogTextLessonMenuX.pixelBtn,
     #btnTogTextLessonMenuT.pixelBtn {
@@ -613,8 +610,5 @@
         max-width: min(46vw, 12rem);
         height: auto;
         min-height: 2.5rem;
-    }
-    #btnQuestions.pixelBtn > .label::after {
-        text-align: center;
     }
 }

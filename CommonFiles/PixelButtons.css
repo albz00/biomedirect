@@ -200,14 +200,15 @@
     font-size: 2.2vmin;
 }
 
-/* Return / navigation buttons on Citations, Excerpts, PopUps, Resources */
+/* Return / navigation buttons on Citations, Excerpts, PopUps, Resources, Acknowledgements */
 .nav-btn.pixelBtn {
     /* These pages set max-height/width 10vmin; let the button size to text. */
     max-width: none;
     max-height: none;
-    width: 17vmin;
-    height: 6.2vh;
-    padding: 0.85vmin 1.2vmin;
+    width: 14.6vmin;
+    height: 5.6vh;
+    padding: 0.4vmin 0.85vmin;
+    margin-right: 2.4vmin;
 }
 
 .nav-btn.pixelBtn > .label {
@@ -217,16 +218,24 @@
     font-size: 0 !important;
 }
 
+.nav-btn.pixelBtn > .label::before {
+    border-top-width: 1.05vmin;
+    border-bottom-width: 1.05vmin;
+    border-right-width: 1.5vmin;
+}
+
 .nav-btn.pixelBtn > .label::after {
     content: "Return";
     white-space: pre;
-    font-size: 3.1vmin;
+    font-size: 2.55vmin;
     line-height: 1;
 }
 
 .nav-btn.pixelBtn:hover > .label::after {
-    content: "To Main BioME\A Menu";
-    font-size: 2.1vmin;
+    content: "To Lesson\A Menu";
+    font-size: 1.9vmin;
+    line-height: 1.02;
+    text-align: center;
 }
 
 /* PopUp download buttons */

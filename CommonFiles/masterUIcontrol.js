@@ -636,6 +636,8 @@ var instructionalSequences = [];
 var currentSequenceIndex = -1;
 /** Accepted forward click. Automatic red entry cannot override it. */
 var acceptedForwardRequest = null;
+/** Bumped when Back, a forward click, or a menu jump supersedes an in-flight Back seek. */
+var backNavigationSerial = 0;
 /** Set when first-chapter entry must re-assert 0.00 on the next play() (guards against overrides). */
 var pendingForcedLessonStartAtZero = false;
 /** Emergency per-lesson override: use legacy chapter stepping player runtime. */
@@ -2351,67 +2353,175 @@ function beginPlayToNextFreezeFrame(reason) {
 }
 
 /**
- * BACK button: one genuine yellow stop at a time, same granularity as clicking forward.
- * Does not jump to greens, does not skip extra yellows, and does not start playback.
+ * Sequence Back is leaving. A forward click already owns its destination, so Back
+ * steps from that destination. Otherwise the playhead's sequence is current.
  */
-function goBackToPreviousFreezeAndPlay(reason) {
+function sequenceIndexForBack(video) {
+    var req = acceptedForwardRequest;
+    var t = video ? ownershipTimeForClick(video) : NaN;
+    var atPlayhead = sequenceIndexForTime(t);
+    if (req && req.sequenceIndex >= 0 && sequenceAtIndex(req.sequenceIndex)) {
+        if (atPlayhead < 0 || req.sequenceIndex >= atPlayhead) return req.sequenceIndex;
+    }
+    if (atPlayhead >= 0) return atPlayhead;
+    if (currentSequenceIndex >= 0) return currentSequenceIndex;
+    return -1;
+}
+
+/**
+ * Where a red-backed sequence starts playing on Back.
+ * The point stays on this sequence and still has the red ahead, so the
+ * existing loop entry can take over. The loop-return frame is that start
+ * when it sits between the landing and the red.
+ */
+function backPlayheadForRedSequence(seq) {
+    var landing = Number(seq.landing);
+    var ret = Number(seq.loopReturn);
+    var red = Number(seq.redStart);
+    var start = isFinite(landing) ? landing : (isFinite(ret) ? ret : 0);
+    if (isFinite(ret) && isFinite(red) && ret + 0.02 < red &&
+        (!isFinite(landing) || ret + 1e-3 >= landing)) {
+        start = ret;
+    }
+    if (isFinite(landing) && start + 1e-3 < landing) start = landing;
+    if (isFinite(red) && start + 1e-3 >= red) {
+        var beforeRed = red - 0.05;
+        if (!isFinite(landing) || beforeRed + 1e-3 >= landing) start = beforeRed;
+    }
+    return start;
+}
+
+/**
+ * Previous instructional sequence.
+ * A red-backed sequence starts playing so its red loop engages.
+ * A standalone freeze shows its paused instructional frame.
+ */
+function decideBackNavigation(video) {
+    var fromIdx = sequenceIndexForBack(video);
+    var current = sequenceAtIndex(fromIdx);
+    var prev = current ? sequenceAtIndex(current.previousIndex) : null;
+    if (!prev) {
+        return { action: "back-to-start", sequenceIndex: -1, dest: 0, pause: true, loop: false };
+    }
+    var redBacked = prev.loopIndex >= 0 && isFinite(Number(prev.redStart));
+    if (redBacked) {
+        return {
+            action: "back-to-loop",
+            sequenceIndex: prev.index,
+            dest: backPlayheadForRedSequence(prev),
+            pause: false,
+            loop: true,
+        };
+    }
+    var frame = sequencePresentationTime(prev);
+    return {
+        action: prev.freezeStop ? "back-to-freeze" : "back-to-frame",
+        sequenceIndex: prev.index,
+        dest: isFinite(Number(frame)) ? Number(frame) : Number(prev.landing),
+        pause: true,
+        loop: false,
+    };
+}
+
+function releasePlaybackOwnership() {
     acceptedForwardRequest = null;
     pendingClickProgression = null;
+    activeRedLoopEventIdx = -1;
+    activeRedLoopReturnTime = null;
+    activeRedLoopPreviousFreezeIdx = -1;
+    guidedTargetEventIdx = -1;
+    segmentTargetFreezeIdx = -1;
+    nextFreezeFrameIdx = -1;
+    pausedAtFreezeMarkerIdx = -1;
+    resumeFromFreezeMarkerIdx = -1;
+}
+
+function executeBackNavigation(decision, reason) {
+    if (!decision || typeof videoId === "undefined" || !videoId) return false;
+    var serial = ++backNavigationSerial;
+    var seq = sequenceAtIndex(decision.sequenceIndex);
+    var dest = Number(decision.dest);
+    releasePlaybackOwnership();
+    logPlayerMarkerDebug({
+        event: "back_to_previous_sequence",
+        clickBranchTaken: decision.action,
+        reason: reason || null,
+        sequenceIndex: decision.sequenceIndex,
+        markerType: decision.loop ? "red" : (seq && seq.freezeStop ? "freeze" : null),
+        markerIndex: seq ? (decision.loop ? seq.loopIndex : seq.freezeIndex) : null,
+        chosenResumePoint: isFinite(dest) ? Math.round(dest * 1000) / 1000 : 0,
+        clickAction: decision.action,
+    });
+    if (decision.action === "back-to-start" || !seq) {
+        syncVideoSeekWithMarkerState(videoId, 0, reason || "back_to_start");
+        try { videoId.pause(); } catch (e) { console.log(e); }
+        currentSequenceIndex = -1;
+        setGuidedPlaybackState("idle", reason || "back_to_start");
+        return true;
+    }
+    currentSequenceIndex = seq.index;
+    rememberSequenceSlide(seq);
+    if (decision.loop) {
+        try { videoId.pause(); } catch (pauseErr) { console.log(pauseErr); }
+        setGuidedPlaybackState("idle", reason || "back_to_red_sequence");
+        var started = false;
+        function beginPreviousLoop() {
+            if (serial !== backNavigationSerial) {
+                videoId.removeEventListener("seeked", beginPreviousLoop);
+                return;
+            }
+            var now = Number(videoId.currentTime);
+            if (!isFinite(dest) || Math.abs(now - dest) > 0.2) return;
+            if (started) return;
+            started = true;
+            videoId.removeEventListener("seeked", beginPreviousLoop);
+            pausedAtFreezeMarkerIdx = -1;
+            resumeFromFreezeMarkerIdx = -1;
+            activeRedLoopEventIdx = -1;
+            activeRedLoopReturnTime = null;
+            activeRedLoopPreviousFreezeIdx = -1;
+            currentSequenceIndex = seq.index;
+            rememberSequenceSlide(seq);
+            setGuidedPlaybackState("playing_to_next_freeze", reason || "back_to_red_sequence");
+            try { videoId.play(); } catch (playErr) { console.log(playErr); }
+        }
+        videoId.addEventListener("seeked", beginPreviousLoop);
+        if (!isFinite(dest) || Math.abs(Number(videoId.currentTime) - dest) <= 0.03) {
+            beginPreviousLoop();
+        } else {
+            syncVideoSeekWithMarkerState(videoId, dest, reason || "back_to_red_sequence");
+            if (!videoId.seeking && Math.abs(Number(videoId.currentTime) - dest) <= 0.03) {
+                beginPreviousLoop();
+            }
+        }
+        return true;
+    }
+    if (seq.freezeStop && seq.freezeIndex >= 0) {
+        if (isFinite(dest)) syncVideoSeekWithMarkerState(videoId, dest, reason || "back_to_freeze");
+        commitSequencePause(seq, reason || "back_to_freeze");
+        return true;
+    }
+    if (isFinite(dest)) syncVideoSeekWithMarkerState(videoId, dest, reason || "back_to_frame");
+    try { videoId.pause(); } catch (framePauseErr) { console.log(framePauseErr); }
+    pausedAtFreezeMarkerIdx = -1;
+    setGuidedPlaybackState("idle", reason || "back_to_frame");
+    return true;
+}
+
+/**
+ * Back leaves the current instructional sequence for the previous one.
+ * The sequence list decides the destination. Freeze-marker search does not.
+ */
+function goBackToPreviousFreezeAndPlay(reason) {
     if (!CONTINUOUS_VIDEO_PLAYBACK || typeof videoId === "undefined" || !videoId) {
         backSlide();
         return;
     }
-    if (freezeMarkers.length === 0) {
+    if (!instructionalSequences.length) {
         backSlide();
         return;
     }
-    var t = Number(videoId.currentTime);
-    if (!isFinite(t)) t = 0;
-    var searchT = t;
-    var sittingOnStop = pausedAtFreezeMarkerIdx >= 0
-        && pausedAtFreezeMarkerIdx < freezeMarkers.length
-        && isStopFreezeMarker(freezeMarkers[pausedAtFreezeMarkerIdx]);
-    if (sittingOnStop) {
-        searchT = Number(freezeMarkers[pausedAtFreezeMarkerIdx].crossAt);
-    } else if (guidedPlaybackState === "paused_at_freeze" && currentFreezeFrameIdx >= 0
-        && currentFreezeFrameIdx < freezeMarkers.length
-        && isStopFreezeMarker(freezeMarkers[currentFreezeFrameIdx])) {
-        searchT = Number(freezeMarkers[currentFreezeFrameIdx].crossAt);
-    }
-
-    activeRedLoopEventIdx = -1;
-    activeRedLoopReturnTime = null;
-    activeRedLoopPreviousFreezeIdx = -1;
-
-    var backIdx = findPreviousStopMarkerIndexBeforeTime(searchT);
-    if (backIdx < 0) {
-        currentFreezeFrameIdx = -1;
-        pausedAtFreezeMarkerIdx = -1;
-        segmentTargetFreezeIdx = -1;
-        nextFreezeFrameIdx = -1;
-        guidedTargetEventIdx = -1;
-        syncVideoSeekWithMarkerState(videoId, 0, reason || "back_to_start");
-        try { videoId.pause(); } catch (e) { console.log(e); }
-        setGuidedPlaybackState("idle", reason || "back_to_start");
-        logPlayerMarkerDebug({
-            event: "back_to_prev_freeze",
-            clickBranchTaken: "back_to_lesson_start",
-            chosenResumePoint: 0,
-            clickAction: "back_step_to_prev_yellow_stop",
-        });
-        return;
-    }
-
-    var mk = freezeMarkers[backIdx];
-    applyFreezeMarkerStopAtCrossing(videoId, mk, backIdx, t, t, reason || "back_to_prev_freeze");
-    logPlayerMarkerDebug({
-        event: "back_to_prev_freeze",
-        clickBranchTaken: "back_to_previous_yellow_stop",
-        markerType: mk ? mk.markerType : null,
-        markerSemantics: "freeze",
-        markerIndex: backIdx,
-        clickAction: "back_step_to_prev_yellow_stop",
-    });
+    executeBackNavigation(decideBackNavigation(videoId), reason);
 }
 
 function beginPlayToNextEvent(reason) {
@@ -3052,6 +3162,7 @@ function commitSequencePause(seq, reason) {
  */
 function executeForwardRequest(req, reason) {
     if (!req || typeof videoId === "undefined" || !videoId) return false;
+    backNavigationSerial++;
     var seq = sequenceAtIndex(req.sequenceIndex);
     acceptedForwardRequest = {
         action: req.action,
@@ -3113,6 +3224,7 @@ function executeForwardRequest(req, reason) {
 }
 
 function adoptInstructionalSequenceAt(t, pause) {
+    backNavigationSerial++;
     var idx = sequenceIndexForTime(t);
     var seq = sequenceAtIndex(idx);
     currentSequenceIndex = idx;
@@ -3670,7 +3782,7 @@ function initializePlayer(videoUrl, timelineArray) {
         }, true);
         menuPage.__menuMapBound = true;
     }
-    // Marker-aware Back button: teleport to the previous yellow/green anchor and resume play logic.
+    // Back returns to the previous instructional sequence.
     if (CONTINUOUS_VIDEO_PLAYBACK) {
         var backBtn = document.getElementById("btnBack");
         if (backBtn && !backBtn.__interactiveBackBound) {

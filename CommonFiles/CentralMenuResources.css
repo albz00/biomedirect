@@ -55,6 +55,12 @@ p.head {
     margin-top: -1vmin; /* aligns middle of img with text */
 }
 
+.nav-btn.pixelBtn:hover > .label::after {
+    content: "To Main\A BioME Menu";
+    font-size: 1.85vmin;
+    line-height: 1.05;
+}
+
 /* Citation Specific */
 p.ref {
     font-family: Arial Rounded MT, sans-serif;

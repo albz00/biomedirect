@@ -25,11 +25,17 @@
 
 .acknowledgementsBack {
     position: absolute;
-    top: 1.5vmin;
-    right: 1.5vmin;
+    top: 1.8vmin;
+    right: 3.6vmin;
     z-index: 2;
     float: none;
     margin: 0;
+}
+
+.acknowledgementsBack.nav-btn.pixelBtn:hover > .label::after {
+    content: "To Main\A BioME Menu";
+    font-size: 1.85vmin;
+    line-height: 1.05;
 }
 
 .acknowledge {

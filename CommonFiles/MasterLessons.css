@@ -232,6 +232,13 @@ button:focus {
 	z-index: 1;
 }
 
+/* Each header control sits in an anchor. A two-line label would otherwise
+   drop that button onto a lower text baseline than the single-line controls. */
+.headBank > a {
+	display: flex;
+	align-items: center;
+}
+
 .btnHeader{
 	height: 6vh;
 	position: relative;

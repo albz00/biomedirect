@@ -630,6 +630,12 @@ var activeRedLoopReturnTime = null;
 var activeRedLoopPreviousFreezeIdx = -1;
 /** Forward click seek still in flight. A later click must not replace it. */
 var pendingClickProgression = null;
+/** Ordered instructional sequences built from srcArray and the detected markers. */
+var instructionalSequences = [];
+/** The only progression cursor. -1 means the playhead is still before the first landing. */
+var currentSequenceIndex = -1;
+/** Accepted forward click. Automatic red entry cannot override it. */
+var acceptedForwardRequest = null;
 /** Set when first-chapter entry must re-assert 0.00 on the next play() (guards against overrides). */
 var pendingForcedLessonStartAtZero = false;
 /** Emergency per-lesson override: use legacy chapter stepping player runtime. */
@@ -929,6 +935,35 @@ function syncInteractiveRuntimeToCurrentTime(reason) {
         // A resume click is in flight. Reclaiming paused_at_freeze here cancels play().
         action = "hold_resume_from_freeze";
     } else if (paused) {
+        var seqPaused = instructionalSequences.length ? sequenceAtIndex(sequenceIndexForTime(t)) : null;
+        if (seqPaused) {
+            currentSequenceIndex = seqPaused.index;
+            rememberSequenceSlide(seqPaused);
+            var onThisStop = seqPaused.freezeStop && seqPaused.freezeIndex >= 0 &&
+                t >= Number(seqPaused.cardStart != null ? seqPaused.cardStart : seqPaused.landing) - 0.05 &&
+                t <= Number(seqPaused.stopFrame != null ? seqPaused.stopFrame : seqPaused.landing) + 0.35;
+            if (onThisStop) {
+                pausedAtFreezeMarkerIdx = seqPaused.freezeIndex;
+                currentFreezeFrameIdx = seqPaused.freezeIndex;
+                nextFreezeFrameIdx = -1;
+                segmentTargetFreezeIdx = -1;
+                guidedTargetEventIdx = -1;
+                if (guidedPlaybackState !== "paused_at_freeze") {
+                    setGuidedPlaybackState("paused_at_freeze", reason || "runtime_sync_sequence_stop");
+                    recovered = true;
+                    action = "recover_paused_at_sequence_stop";
+                } else {
+                    action = "sequence_stop_pause";
+                }
+            } else if (seqPaused.loopIndex >= 0) {
+                if (pausedAtFreezeMarkerIdx >= 0) pausedAtFreezeMarkerIdx = -1;
+                guidedTargetEventIdx = -1;
+                segmentTargetFreezeIdx = -1;
+                action = "sequence_pause_keeps_chapter";
+            } else {
+                action = "sequence_pause";
+            }
+        } else {
         // Attribute the paused state to the nearest YELLOW stop (greens never pause), so a manual
         // or edge pause near a green doesn't mislabel runtime state.
         var pauseIdx = (freezeAtTime >= 0 && isStopFreezeMarker(freezeMarkers[freezeAtTime]))
@@ -950,6 +985,11 @@ function syncInteractiveRuntimeToCurrentTime(reason) {
             recovered = true;
             action = "recover_idle_from_paused";
         }
+        }
+    } else if (instructionalSequences.length && guidedPlaybackState !== "looping_at_red") {
+        currentSequenceIndex = sequenceIndexForTime(t);
+        rememberSequenceSlide(sequenceAtIndex(currentSequenceIndex));
+        action = "sequence_cursor";
     } else if (guidedPlaybackState === "looping_at_red") {
         // Red loop owns currentTime (it seeks back to the previous freeze each pass).
         // Never retarget or change state here or we clobber the loop mid-flight.
@@ -1524,6 +1564,8 @@ function applyColorCardSafetyDuringGuidedPlay(videoEl, t) {
             // the stop and pause again, so the first click never started playback.
             var resumeFrame = se + COLOR_CARD_RANGE_SKIP_EPS_SEC;
             if (si === resumeFromFreezeMarkerIdx) continue;
+            var owned = acceptedForwardRequest;
+            if (owned && owned.dest != null && isFinite(Number(owned.dest)) && Number(owned.dest) > resumeFrame + 0.08) continue;
             if (c0 >= ss - 1e-4 && c0 < resumeFrame - 1e-4) {
                 logPlayerMarkerDebug({
                     event: "color_card_safety_freeze_backstop",
@@ -1850,6 +1892,11 @@ function handleGreenPassthroughEvent(videoEl, ev, prev, t) {
     if (isFinite(Number(past)) && Number(past) > Number(videoEl.currentTime) + 1e-4) {
         videoEl.currentTime = Number(past);
     }
+    var ownedReq = acceptedForwardRequest;
+    if (ownedReq && !ownedReq.pause && videoEl.paused && ownedReq.dest != null &&
+        isFinite(Number(ownedReq.dest)) && Number(videoEl.currentTime) + 0.05 < Number(ownedReq.dest)) {
+        try { videoEl.play(); } catch (resumeErr) { console.log(resumeErr); }
+    }
     advanceMarkerCursorToTime(Number(videoEl.currentTime));
     if (segmentTargetFreezeIdx >= 0 && segmentTargetFreezeIdx < freezeMarkers.length) {
         guidedTargetEventIdx = findNextSegmentPlaybackEventIdx(Number(videoEl.currentTime), segmentTargetFreezeIdx);
@@ -1975,6 +2022,7 @@ function loadPlaybackMarkersFromWindow() {
     activeRedLoopReturnTime = null;
     activeRedLoopPreviousFreezeIdx = -1;
     syncLegacyYellowMarkerAliases();
+    rebuildInstructionalSequences();
     logMarkerRuntimeInventory("load_playback_markers");
 }
 
@@ -2307,6 +2355,8 @@ function beginPlayToNextFreezeFrame(reason) {
  * Does not jump to greens, does not skip extra yellows, and does not start playback.
  */
 function goBackToPreviousFreezeAndPlay(reason) {
+    acceptedForwardRequest = null;
+    pendingClickProgression = null;
     if (!CONTINUOUS_VIDEO_PLAYBACK || typeof videoId === "undefined" || !videoId) {
         backSlide();
         return;
@@ -2621,12 +2671,14 @@ function noteClickProgression(dest, reason) {
     if (typeof videoId !== "undefined" && videoId && !videoId.__clickProgressionBound) {
         videoId.__clickProgressionBound = true;
         videoId.addEventListener("seeked", function () {
-            if (!pendingClickProgression || this.seeking) return;
-            var arrived = Number(this.currentTime);
-            var wanted = Number(pendingClickProgression.dest);
-            if (isFinite(arrived) && isFinite(wanted) && arrived + 0.05 >= wanted) {
-                pendingClickProgression = null;
+            if (pendingClickProgression && !this.seeking) {
+                var arrived = Number(this.currentTime);
+                var wanted = Number(pendingClickProgression.dest);
+                if (isFinite(arrived) && isFinite(wanted) && arrived + 0.05 >= wanted) {
+                    pendingClickProgression = null;
+                }
             }
+            settleForwardRequest(this);
         });
     }
 }
@@ -2650,101 +2702,546 @@ function clickIsOnStandaloneStop(video, time) {
 }
 
 /**
- * Exit a sequence the student has reached. Present the next one they have not.
- * Never seek backward, and never skip a sequence whose frame is still ahead.
+ * One sequence list joins each playable chapter row to its freeze card and,
+ * when a red sits inside that chapter, to that red. Playback decisions read
+ * this list. They do not choose among the old segment, event, and pause cursors.
  */
-function decideInstructionalClick(video) {
-    if (!video || !loopMarkers || loopMarkers.length === 0) return null;
+function rebuildInstructionalSequences() {
+    var rows = [];
+    if (Array.isArray(srcArray)) {
+        for (var i = 0; i < srcArray.length; i++) {
+            var seg = srcArray[i];
+            if (!isPlayableContentSegment(seg) || isOpeningUIRow(seg)) continue;
+            var landing = segmentContentSeekTime(seg);
+            var contentEnd = segmentContentEndTime(seg);
+            if (!isFinite(Number(landing))) continue;
+            var landingNum = Number(landing);
+            if (rowIsRedLoopSegment(landingNum)) continue;
+            rows.push({
+                slideIndex: i,
+                landing: landingNum,
+                contentEnd: isFinite(Number(contentEnd)) ? Number(contentEnd) : null,
+                title: seg.menuLink || seg.title || seg.name || "",
+            });
+        }
+    }
+    if (!rows.length) {
+        for (var fi = 0; fi < freezeMarkers.length; fi++) {
+            var bare = freezeMarkers[fi];
+            var bareLanding = isFinite(Number(bare.contentStart)) ? Number(bare.contentStart) : Number(bare.end);
+            if (!isFinite(bareLanding)) continue;
+            rows.push({ slideIndex: -1, landing: bareLanding, contentEnd: null, title: bare.markerType || "" });
+        }
+    }
+    rows.sort(function (a, b) { return a.landing - b.landing; });
+    var unique = [];
+    for (var u = 0; u < rows.length; u++) {
+        var prevRow = unique.length ? unique[unique.length - 1] : null;
+        if (prevRow && Math.abs(prevRow.landing - rows[u].landing) <= 0.08) {
+            if (!prevRow.title && rows[u].title) prevRow.title = rows[u].title;
+            if (prevRow.slideIndex < 0 && rows[u].slideIndex >= 0) prevRow.slideIndex = rows[u].slideIndex;
+            if (rows[u].contentEnd != null) prevRow.contentEnd = rows[u].contentEnd;
+            continue;
+        }
+        unique.push(rows[u]);
+    }
+    var built = [];
+    for (var s = 0; s < unique.length; s++) {
+        var row = unique[s];
+        var nextLanding = (s + 1 < unique.length) ? unique[s + 1].landing : null;
+        var contentEnd = row.contentEnd;
+        if (nextLanding != null && (contentEnd == null || contentEnd > nextLanding)) contentEnd = nextLanding;
+        var freezeIdx = freezeIndexNearestLanding(row.landing);
+        var freeze = freezeIdx >= 0 ? freezeMarkers[freezeIdx] : null;
+        var loopIdx = loopIndexForSequence(freezeIdx, row.landing, contentEnd != null ? contentEnd : nextLanding);
+        var loop = loopIdx >= 0 ? loopMarkers[loopIdx] : null;
+        var redStart = loop ? Number(loop.start) : null;
+        var redEnd = loop ? Number(loop.end) : null;
+        if (loop && !isFinite(redEnd)) redEnd = redStart;
+        var postRed = null;
+        var loopReturn = null;
+        if (loop && isFinite(redEnd)) {
+            postRed = redEnd + COLOR_CARD_RANGE_SKIP_EPS_SEC;
+            if (nextLanding != null && postRed > nextLanding) postRed = nextLanding;
+            loopReturn = getLoopReturnTimeForRedMarker(loop);
+        }
+        var freezeStop = !!(freeze && isStopFreezeMarker(freeze));
+        var stopFrame = null;
+        var resumeTime = null;
+        if (freezeStop) {
+            stopFrame = resolvePostFreezeStopTime(freeze, freezeIdx, "sequence_model");
+            resumeTime = isFinite(Number(stopFrame)) ? Number(stopFrame) : seekJustPastMarkerCard(freeze);
+        }
+        var menuIds = [];
+        if (menuGreenSeekByMenuId) {
+            for (var menuId in menuGreenSeekByMenuId) {
+                if (!Object.prototype.hasOwnProperty.call(menuGreenSeekByMenuId, menuId)) continue;
+                var seek = Number(menuGreenSeekByMenuId[menuId]);
+                if (isFinite(seek) && Math.abs(seek - row.landing) <= 0.08) menuIds.push(menuId);
+            }
+        }
+        built.push({
+            index: s,
+            previousIndex: s > 0 ? s - 1 : -1,
+            nextIndex: s + 1 < unique.length ? s + 1 : -1,
+            landing: row.landing,
+            contentStart: row.landing,
+            contentEnd: contentEnd,
+            slideIndex: row.slideIndex,
+            title: row.title || "",
+            freezeIndex: freezeIdx,
+            freezeStop: freezeStop,
+            cardStart: freeze ? Number(freeze.start) : null,
+            cardEnd: freeze ? Number(freeze.end) : null,
+            stopFrame: isFinite(Number(stopFrame)) ? Number(stopFrame) : null,
+            resumeTime: isFinite(Number(resumeTime)) ? Number(resumeTime) : null,
+            loopIndex: loopIdx,
+            loopReturn: isFinite(Number(loopReturn)) ? Number(loopReturn) : null,
+            postRed: isFinite(Number(postRed)) ? Number(postRed) : null,
+            redStart: isFinite(Number(redStart)) ? Number(redStart) : null,
+            redEnd: isFinite(Number(redEnd)) ? Number(redEnd) : null,
+            menuIds: menuIds,
+        });
+    }
+    instructionalSequences = built;
+    currentSequenceIndex = -1;
+    acceptedForwardRequest = null;
+    if (typeof window !== "undefined") window.__instructionalSequences = instructionalSequences;
+    logPlayerMarkerDebug({
+        event: "instructional_sequences_built",
+        count: instructionalSequences.length,
+    });
+}
+
+/** A red-loop timeline row is the red card itself, not a separate lesson. */
+function rowIsRedLoopSegment(landing) {
+    var target = Number(landing);
+    if (!isFinite(target)) return false;
+    var nearRed = false;
+    var nearFreeze = false;
+    for (var i = 0; i < loopMarkers.length; i++) {
+        if (Math.abs(Number(loopMarkers[i].start) - target) <= 0.12) nearRed = true;
+    }
+    for (var f = 0; f < freezeMarkers.length; f++) {
+        var mk = freezeMarkers[f];
+        if (!mk) continue;
+        if (isFinite(Number(mk.end)) && Math.abs(Number(mk.end) - target) <= 0.12) nearFreeze = true;
+        if (isFinite(Number(mk.contentStart)) && Math.abs(Number(mk.contentStart) - target) <= 0.12) nearFreeze = true;
+    }
+    return nearRed && !nearFreeze;
+}
+
+function freezeIndexNearestLanding(landing) {
+    var best = -1;
+    var bestDist = 0.35;
+    var target = Number(landing);
+    if (!isFinite(target)) return -1;
+    for (var i = 0; i < freezeMarkers.length; i++) {
+        var mk = freezeMarkers[i];
+        if (!mk) continue;
+        var dist = Infinity;
+        if (isFinite(Number(mk.end))) dist = Math.min(dist, Math.abs(Number(mk.end) - target));
+        if (isFinite(Number(mk.contentStart))) dist = Math.min(dist, Math.abs(Number(mk.contentStart) - target));
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = i;
+        }
+    }
+    return best;
+}
+
+function loopIndexForSequence(freezeIdx, landing, contentEnd) {
+    var matched = -1;
+    for (var i = 0; i < loopMarkers.length; i++) {
+        var loop = loopMarkers[i];
+        if (!loop) continue;
+        if (freezeIdx >= 0 && loop.previousFreezeMarkerIndex === freezeIdx) return i;
+        var redAt = Number(loop.start);
+        if (!isFinite(redAt) || redAt + 1e-3 < Number(landing)) continue;
+        if (contentEnd != null && isFinite(Number(contentEnd)) && redAt >= Number(contentEnd) + 0.05) continue;
+        if (matched < 0) matched = i;
+    }
+    return matched;
+}
+
+function sequenceIndexForTime(t) {
+    var n = Number(t);
+    if (!isFinite(n) || !instructionalSequences.length) return -1;
+    var best = -1;
+    for (var i = 0; i < instructionalSequences.length; i++) {
+        if (instructionalSequences[i].landing <= n + 1e-3) best = i;
+        else break;
+    }
+    return best;
+}
+
+function sequenceAtIndex(idx) {
+    if (idx < 0 || idx >= instructionalSequences.length) return null;
+    return instructionalSequences[idx];
+}
+
+function timeIsInSequenceCard(seq, t) {
+    if (!seq || !isFinite(Number(seq.cardStart)) || !isFinite(Number(seq.landing))) return false;
+    return Number(t) >= Number(seq.cardStart) - 0.05 && Number(t) < Number(seq.landing) + 1e-3;
+}
+
+function rememberSequenceSlide(seq) {
+    if (!seq || seq.slideIndex < 0) return;
+    if (currentSlide === seq.slideIndex) return;
+    currentSlide = seq.slideIndex;
+    try { syncMenuSideButton(); } catch (sideErr) { /* side buttons are optional */ }
+}
+
+function settleForwardRequest(video) {
+    if (!video || !instructionalSequences.length) return;
+    var now = Number(video.currentTime);
+    if (!isFinite(now)) return;
+    currentSequenceIndex = sequenceIndexForTime(now);
+    rememberSequenceSlide(sequenceAtIndex(currentSequenceIndex));
+    var req = acceptedForwardRequest;
+    if (!req || req.dest == null || !isFinite(Number(req.dest))) return;
+    var seekTarget = isFinite(Number(req.seekTarget)) ? Number(req.seekTarget) : null;
+    // A loop-return seek that was already in flight can finish after the click and
+    // put the playhead back on the sequence being exited. The accepted request wins.
+    if (req.blockLoopIndex >= 0 && seekTarget != null && now + 0.2 < seekTarget) {
+        video.currentTime = seekTarget;
+        return;
+    }
+    if (now + 0.05 < Number(req.dest)) {
+        if (video.paused && !video.seeking && guidedPlaybackState === "playing_to_next_freeze") {
+            try { video.play(); } catch (resumeErr) { console.log(resumeErr); }
+        }
+        return;
+    }
+    if (req.pause) {
+        commitSequencePause(sequenceAtIndex(req.sequenceIndex), req.action || "sequence_arrived");
+        return;
+    }
+    acceptedForwardRequest = null;
+    pendingClickProgression = null;
+    if (video.paused && !video.seeking) {
+        setGuidedPlaybackState("playing_to_next_freeze", "sequence_presented");
+        try { video.play(); } catch (resumeErr) { console.log(resumeErr); }
+    }
+}
+
+function forwardRequestBlocksLoop(loopIdx, t) {
+    var req = acceptedForwardRequest;
+    if (!req) return false;
+    if (req.blockLoopIndex >= 0 && req.blockLoopIndex === loopIdx) return true;
+    if (req.dest != null && isFinite(Number(req.dest)) && Number(t) + 0.05 < Number(req.dest)) return true;
+    return false;
+}
+
+function approachSequenceDecision(seq, t) {
+    if (!seq) return { action: "play-on", sequenceIndex: -1, dest: null, seek: false, pause: false, blockLoopIndex: -1, freezeIndex: -1 };
+    var near = timeIsInSequenceCard(seq, t) || Number(t) + 0.4 >= seq.landing;
+    if (seq.freezeStop) {
+        var frame = isFinite(Number(seq.stopFrame)) ? Number(seq.stopFrame) : seq.landing;
+        return {
+            action: near ? "present-stop" : "play-to-stop",
+            sequenceIndex: seq.index,
+            dest: frame,
+            seek: !!near,
+            pause: true,
+            blockLoopIndex: -1,
+            freezeIndex: seq.freezeIndex,
+        };
+    }
+    return {
+        action: near ? "present" : "play-to-landing",
+        sequenceIndex: seq.index,
+        dest: seq.landing,
+        seek: true,
+        pause: false,
+        blockLoopIndex: -1,
+        freezeIndex: -1,
+    };
+}
+
+function sequencePresentationTime(seq) {
+    if (!seq) return null;
+    if (seq.freezeStop && isFinite(Number(seq.stopFrame))) return Number(seq.stopFrame);
+    if (isFinite(Number(seq.landing))) return Number(seq.landing);
+    return null;
+}
+
+/**
+ * One click leaves the current sequence for the next one.
+ * Breaking a red is the media step that stops the rewind. The request still
+ * owns the next sequence's presentation until that sequence is on screen.
+ * The animation after the red plays on the way there.
+ */
+function decideForwardClick(video) {
+    if (!video || !instructionalSequences.length) return null;
     var time = ownershipTimeForClick(video);
-    var inSpan = findLoopSequenceIndexForInstructionalTime(time);
-    if (inSpan >= 0) {
-        var redEnd = Number(loopMarkers[inSpan].end);
-        if (!isFinite(redEnd)) redEnd = Number(loopMarkers[inSpan].start);
-        var exitAt = ensureSeekPastColorCardRanges(redEnd + COLOR_CARD_RANGE_SKIP_EPS_SEC);
-        return { action: "exit", loopIdx: inSpan, dest: Number(exitAt) };
+    var paused = !!video.paused;
+    var idx = sequenceIndexForTime(time);
+    if (idx < 0) return approachSequenceDecision(instructionalSequences[0], time);
+    var seq = instructionalSequences[idx];
+    if (time + 0.05 < seq.landing) return approachSequenceDecision(seq, time);
+    var next = sequenceAtIndex(seq.nextIndex);
+    if (!next) {
+        return { action: "play-on", sequenceIndex: idx, dest: null, seekTarget: null, seek: false, pause: false, blockLoopIndex: seq.loopIndex >= 0 ? seq.loopIndex : -1, freezeIndex: -1 };
     }
-    if (clickIsOnStandaloneStop(video, Number(video.currentTime))) return null;
-    var upcoming = nextUnseenInstructionalSequence(time);
-    var upcomingStart = upcoming >= 0 ? instructionalSequenceStart(upcoming) : NaN;
-    var stopFrame = NaN;
-    for (var si = 0; si < freezeMarkers.length; si++) {
-        var stopMk = freezeMarkers[si];
-        if (!stopMk || !isStopFreezeMarker(stopMk)) continue;
-        var stopEnd = Number(stopMk.end);
-        if (isFinite(stopEnd) && stopEnd > time + 0.02) { stopFrame = stopEnd; break; }
+    var arrival = sequencePresentationTime(next);
+    if (seq.loopIndex >= 0 && isFinite(Number(arrival))) {
+        var postRed = Number(seq.postRed);
+        var breakAtPostRed = isFinite(postRed) && time < postRed - 0.02 && postRed + 0.02 < arrival;
+        return {
+            action: breakAtPostRed ? "advance-from-red" : "advance-to-next",
+            sequenceIndex: next.index,
+            dest: arrival,
+            seekTarget: breakAtPostRed ? postRed : arrival,
+            seek: true,
+            pause: !!next.freezeStop,
+            blockLoopIndex: seq.loopIndex,
+            freezeIndex: next.freezeStop ? next.freezeIndex : -1,
+        };
     }
-    if (isFinite(stopFrame) && (!isFinite(upcomingStart) || stopFrame + 0.02 < upcomingStart)) return null;
-    if (upcoming < 0) return null;
-    var start = upcomingStart;
-    if (isFinite(start) && start > Number(video.currentTime) + 0.02) {
-        return { action: "present", loopIdx: upcoming, dest: start };
+    if (seq.freezeStop && paused && isFinite(Number(seq.stopFrame)) && time <= Number(seq.stopFrame) + 0.35) {
+        var resumeAt = isFinite(Number(seq.resumeTime)) ? Number(seq.resumeTime) : Number(seq.stopFrame);
+        var seekResume = resumeAt > time + 0.02;
+        return {
+            action: "advance-to-next",
+            sequenceIndex: next.index,
+            dest: arrival,
+            seekTarget: seekResume ? resumeAt : null,
+            seek: seekResume,
+            pause: !!next.freezeStop,
+            blockLoopIndex: -1,
+            freezeIndex: next.freezeStop ? next.freezeIndex : -1,
+        };
+    }
+    return {
+        action: "advance-to-next",
+        sequenceIndex: next.index,
+        dest: arrival,
+        seekTarget: arrival,
+        seek: true,
+        pause: !!next.freezeStop,
+        blockLoopIndex: -1,
+        freezeIndex: next.freezeStop ? next.freezeIndex : -1,
+    };
+}
+
+function commitSequencePause(seq, reason) {
+    if (!videoId) return;
+    acceptedForwardRequest = null;
+    pendingClickProgression = null;
+    if (seq && seq.freezeStop && seq.freezeIndex >= 0 && seq.freezeIndex < freezeMarkers.length) {
+        var mk = freezeMarkers[seq.freezeIndex];
+        var at = Number(videoId.currentTime);
+        applyFreezeMarkerStopAtCrossing(videoId, mk, seq.freezeIndex, at, at, reason || "sequence_pause");
+        currentSequenceIndex = seq.index;
+        rememberSequenceSlide(seq);
+        return;
+    }
+    try { videoId.pause(); } catch (pauseErr) { console.log(pauseErr); }
+    pausedAtFreezeMarkerIdx = -1;
+    setGuidedPlaybackState("idle", reason || "sequence_pause");
+    if (seq) {
+        currentSequenceIndex = seq.index;
+        rememberSequenceSlide(seq);
+    }
+}
+
+/**
+ * Carry out a decision. Seeking is separate from the decision, and a seek
+ * that leaves a red stops at the post-red frame so the following animation plays.
+ */
+function executeForwardRequest(req, reason) {
+    if (!req || typeof videoId === "undefined" || !videoId) return false;
+    var seq = sequenceAtIndex(req.sequenceIndex);
+    acceptedForwardRequest = {
+        action: req.action,
+        sequenceIndex: req.sequenceIndex,
+        dest: isFinite(Number(req.dest)) ? Number(req.dest) : null,
+        seekTarget: isFinite(Number(req.seekTarget)) ? Number(req.seekTarget) : null,
+        seek: !!req.seek,
+        pause: !!req.pause,
+        blockLoopIndex: req.blockLoopIndex >= 0 ? req.blockLoopIndex : -1,
+        freezeIndex: req.freezeIndex >= 0 ? req.freezeIndex : -1,
+        reason: reason || req.action,
+    };
+    activeRedLoopEventIdx = -1;
+    activeRedLoopReturnTime = null;
+    activeRedLoopPreviousFreezeIdx = -1;
+    guidedTargetEventIdx = -1;
+    segmentTargetFreezeIdx = -1;
+    nextFreezeFrameIdx = -1;
+    if (req.action !== "resume-stop") {
+        pausedAtFreezeMarkerIdx = -1;
+        resumeFromFreezeMarkerIdx = -1;
+    }
+    var fromTime = Number(videoId.currentTime);
+    var now = fromTime;
+    var dest = acceptedForwardRequest.dest;
+    var seekTarget = isFinite(Number(req.seekTarget)) ? Number(req.seekTarget) : dest;
+    if (req.seek && isFinite(seekTarget) && seekTarget > now + 0.02) {
+        noteClickProgression(seekTarget, req.action);
+        syncVideoSeekWithMarkerState(videoId, seekTarget, reason || req.action);
+        now = Number(videoId.currentTime);
+    }
+    var shown = sequenceAtIndex(sequenceIndexForTime(now));
+    if (shown) currentSequenceIndex = shown.index;
+    rememberSequenceSlide(shown || seq);
+    logPlayerMarkerDebug({
+        event: "sequence_forward",
+        clickBranchTaken: req.action,
+        reason: reason || null,
+        sequenceIndex: req.sequenceIndex,
+        markerIndex: seq && seq.loopIndex >= 0 ? seq.loopIndex : (seq ? seq.freezeIndex : null),
+        markerType: seq && seq.loopIndex >= 0 ? "red" : (seq && seq.freezeStop ? "freeze" : null),
+        chosenResumePoint: isFinite(dest) ? Math.round(dest * 1000) / 1000 : null,
+        clickAction: req.action,
+    });
+    if (typeof window !== "undefined" && window.__biomeClickLogNote) {
+        try { window.__biomeClickLogNote(req, Number(videoId.currentTime), fromTime); } catch (logErr) { /* recorder is optional */ }
+    }
+    if (req.pause && isFinite(dest) && now + 0.05 >= dest) {
+        commitSequencePause(seq, reason || req.action);
+        return true;
+    }
+    if (req.action === "resume-stop" && req.freezeIndex >= 0) {
+        noteResumeFromFreeze(req.freezeIndex);
+        pausedAtFreezeMarkerIdx = -1;
+    }
+    setGuidedPlaybackState("playing_to_next_freeze", reason || req.action);
+    try { videoId.play(); } catch (playErr) { console.log(playErr); }
+    return true;
+}
+
+function adoptInstructionalSequenceAt(t, pause) {
+    var idx = sequenceIndexForTime(t);
+    var seq = sequenceAtIndex(idx);
+    currentSequenceIndex = idx;
+    acceptedForwardRequest = null;
+    pendingClickProgression = null;
+    activeRedLoopEventIdx = -1;
+    activeRedLoopReturnTime = null;
+    activeRedLoopPreviousFreezeIdx = -1;
+    guidedTargetEventIdx = -1;
+    segmentTargetFreezeIdx = -1;
+    nextFreezeFrameIdx = -1;
+    rememberSequenceSlide(seq);
+    if (pause && seq && seq.freezeStop && seq.freezeIndex >= 0) {
+        pausedAtFreezeMarkerIdx = seq.freezeIndex;
+        currentFreezeFrameIdx = seq.freezeIndex;
+        setGuidedPlaybackState("paused_at_freeze", "sequence_menu");
+    } else {
+        pausedAtFreezeMarkerIdx = -1;
+        resumeFromFreezeMarkerIdx = -1;
+        setGuidedPlaybackState(pause ? "idle" : guidedPlaybackState, "sequence_menu");
+    }
+}
+
+function clearForwardRequestIfSequenceChanged() {
+    var req = acceptedForwardRequest;
+    if (!req || req.blockLoopIndex < 0 || req.dest != null) return;
+    var seq = sequenceAtIndex(currentSequenceIndex);
+    if (!seq || seq.loopIndex !== req.blockLoopIndex) acceptedForwardRequest = null;
+}
+
+function instructionalControllerOnTimeupdate(video, prev, t) {
+    if (!instructionalSequences.length || !video) return false;
+    var now = Number(t);
+    if (!isFinite(now)) now = Number(video.currentTime);
+    currentSequenceIndex = sequenceIndexForTime(now);
+    rememberSequenceSlide(sequenceAtIndex(currentSequenceIndex));
+    clearForwardRequestIfSequenceChanged();
+    var req = acceptedForwardRequest;
+    var live = Number(video.currentTime);
+    if (!isFinite(live)) live = now;
+    var exitAt = req && isFinite(Number(req.seekTarget)) ? Number(req.seekTarget) : null;
+    var stillOnExitedLoop = !!(req && req.blockLoopIndex >= 0 && exitAt != null && live + 0.2 < exitAt);
+    if (!stillOnExitedLoop && req && req.dest != null && isFinite(Number(req.dest)) && live + 0.05 >= Number(req.dest)) {
+        if (req.pause) {
+            commitSequencePause(sequenceAtIndex(req.sequenceIndex), req.action || "sequence_arrived");
+            lastPlaybackTimeForMarkerCheck = Number(video.currentTime);
+            return true;
+        }
+        acceptedForwardRequest = null;
+        pendingClickProgression = null;
+        return true;
+    }
+    var playingForward = guidedPlaybackState === "playing_to_next_freeze";
+    if (!acceptedForwardRequest && guidedPlaybackState === "looping_at_red" && activeRedLoopEventIdx >= 0 &&
+        !forwardRequestBlocksLoop(activeRedLoopEventIdx, now)) {
+        var loopMkActive = loopMarkers[activeRedLoopEventIdx];
+        var redLoopBoundary = loopMkActive ? Number(loopMkActive.crossAt) : NaN;
+        var loopReturnAt = Number(activeRedLoopReturnTime);
+        if (loopMkActive && isFinite(redLoopBoundary) && isFinite(loopReturnAt) &&
+            now >= redLoopBoundary - 1e-4 && Math.abs(now - loopReturnAt) > 0.02) {
+            video.currentTime = loopReturnAt;
+            lastPlaybackTimeForMarkerCheck = loopReturnAt;
+            logPlayerMarkerDebug({
+                event: "red_loop_repeat",
+                markerType: "red",
+                markerSemantics: "loop",
+                markerIndex: activeRedLoopEventIdx,
+                previousFreezeMarkerIndex: activeRedLoopPreviousFreezeIdx,
+                chosenResumePoint: Math.round(loopReturnAt * 1000) / 1000,
+                sequenceIndex: currentSequenceIndex,
+            });
+            return true;
+        }
+    }
+    if (playingForward) {
+        var seq = sequenceAtIndex(currentSequenceIndex);
+        if (seq && seq.loopIndex >= 0 && isFinite(Number(seq.redStart)) && isFinite(Number(seq.postRed)) &&
+            !forwardRequestBlocksLoop(seq.loopIndex, now) &&
+            now >= Number(seq.redStart) - 1e-3 && now < Number(seq.postRed) - 1e-3 &&
+            guidedPlaybackState !== "looping_at_red") {
+            var loopMk = loopMarkers[seq.loopIndex];
+            if (loopMk) {
+                handleRedLoopMarkerCrossing(video, loopMk, seq.loopIndex, prev, now);
+                return true;
+            }
+        }
+        var stopSeq = stopSequenceReached(prev, now);
+        if (stopSeq) {
+            commitSequencePause(stopSeq, "sequence_stop_reached");
+            return true;
+        }
+    }
+    if (guidedPlaybackState === "playing_to_next_freeze") {
+        applyColorCardSafetyDuringGuidedPlay(video, now);
+    }
+    settleForwardRequest(video);
+    return true;
+}
+
+function stopSequenceReached(prev, t) {
+    var prevN = Number(prev);
+    var now = Number(t);
+    if (!isFinite(now)) return null;
+    for (var i = 0; i < instructionalSequences.length; i++) {
+        var seq = instructionalSequences[i];
+        if (!seq.freezeStop || !isFinite(Number(seq.stopFrame))) continue;
+        if (seq.freezeIndex === resumeFromFreezeMarkerIdx) continue;
+        var frame = Number(seq.stopFrame);
+        var req = acceptedForwardRequest;
+        if (req && req.dest != null && isFinite(Number(req.dest)) && Number(req.dest) > frame + 0.08 && !req.pause) {
+            continue;
+        }
+        var crossed = isFinite(prevN) && prevN < frame - 1e-3 && now >= frame - 1e-3;
+        var insideCard = isFinite(Number(seq.cardStart)) && now >= Number(seq.cardStart) - 1e-3 && now < frame - 1e-3;
+        if (crossed || insideCard) return seq;
     }
     return null;
 }
 
-/** Show an instructional frame the student has not reached. Do not enter its red loop. */
-function presentUnseenInstructionalSequence(loopIdx, dest, reason) {
-    if (!videoId || !isFinite(Number(dest))) return false;
-    var now = Number(videoId.currentTime);
-    if (!(Number(dest) > now + 0.02)) {
-        if (findLoopSequenceIndexForInstructionalTime(now) === loopIdx) {
-            return exitLoopSequenceOnClick(loopIdx, reason || "click_present_already_inside");
-        }
-        pausedAtFreezeMarkerIdx = -1;
-        resumeFromFreezeMarkerIdx = -1;
-        beginPlayToNextFreezeFrame(reason || "click_present_already_there");
-        try { videoId.play(); } catch (playErr) { console.log(playErr); }
-        return true;
-    }
-    noteClickProgression(dest, reason || "click_present_sequence");
-    pausedAtFreezeMarkerIdx = -1;
-    resumeFromFreezeMarkerIdx = -1;
-    activeRedLoopEventIdx = -1;
-    activeRedLoopReturnTime = null;
-    activeRedLoopPreviousFreezeIdx = -1;
-    syncVideoSeekWithMarkerState(videoId, Number(dest), reason || "click_present_sequence");
-    beginPlayToNextFreezeFrame(reason || "click_present_sequence");
-    logPlayerMarkerDebug({
-        event: "click_present_sequence",
-        clickBranchTaken: "present_unseen_sequence",
-        markerType: "red",
-        markerSemantics: "loop",
-        markerIndex: loopIdx,
-        clickAction: "present_sequence_frame",
-        chosenResumePoint: Math.round(Number(dest) * 1000) / 1000,
-        reason: reason || null,
-    });
-    try { videoId.play(); } catch (e) { console.log(e); }
-    return true;
+function decideInstructionalClick(video) {
+    return decideForwardClick(video);
 }
 
-/** Leave the sequence on screen. The visible loop wins over an older pause index. */
+function presentUnseenInstructionalSequence(loopIdx, dest, reason) {
+    return executeForwardRequest(decideForwardClick(videoId), reason || "click_present_sequence");
+}
+
 function exitLoopSequenceOnClick(loopIdx, reason) {
-    if (loopIdx < 0 || loopIdx >= loopMarkers.length) return false;
-    var loopMk = loopMarkers[loopIdx];
-    var redEnd = loopMk ? Number(loopMk.end) : NaN;
-    if (!isFinite(redEnd) && loopMk) redEnd = Number(loopMk.start);
-    if (isFinite(redEnd)) {
-        noteClickProgression(
-            ensureSeekPastColorCardRanges(redEnd + COLOR_CARD_RANGE_SKIP_EPS_SEC),
-            reason || "click_exit_red_sequence"
-        );
-    }
-    activeRedLoopEventIdx = loopIdx;
-    activeRedLoopPreviousFreezeIdx = loopMarkers[loopIdx].previousFreezeMarkerIndex;
-    pausedAtFreezeMarkerIdx = -1;
-    resumeFromFreezeMarkerIdx = -1;
-    logPlayerMarkerDebug({
-        event: "click_exit_red_sequence",
-        clickBranchTaken: "exit_current_red_sequence",
-        markerType: "red",
-        markerSemantics: "loop",
-        markerIndex: loopIdx,
-        clickAction: "exit_sequence_past_red",
-        reason: reason || null,
-    });
-    breakRedLoopAndResumePastRed(reason || "click_exit_red_sequence");
-    return true;
+    return executeForwardRequest(decideForwardClick(videoId), reason || "click_exit_red_sequence");
 }
 
 /**
@@ -2846,6 +3343,9 @@ function handleRedLoopMarkerCrossing(videoEl, loopMk, loopIdx, prev, t) {
     activeRedLoopPreviousFreezeIdx = loopMk.previousFreezeMarkerIndex;
     videoEl.currentTime = Number(returnTime);
     setGuidedPlaybackState("looping_at_red", "red_loop_entered");
+    if (typeof window !== "undefined" && window.__biomeClickLogEvent) {
+        try { window.__biomeClickLogEvent("red_loop_entered", loopIdx); } catch (recErr) { /* recorder is optional */ }
+    }
     logPlayerMarkerDebug({
         event: "red_loop_entered",
         markerType: "red",
@@ -2891,6 +3391,10 @@ function classifyGuidedEventTrigger(ev, prev, t) {
 }
 
 function breakRedLoopAndResumePastRed(reason) {
+    if (instructionalSequences.length && typeof videoId !== "undefined" && videoId) {
+        executeForwardRequest(decideForwardClick(videoId), reason || "break_red_loop");
+        return;
+    }
     if (activeRedLoopEventIdx < 0 || activeRedLoopEventIdx >= loopMarkers.length) {
         try { videoId.play(); } catch (e) { console.log(e); }
         return;
@@ -2924,6 +3428,115 @@ function breakRedLoopAndResumePastRed(reason) {
     try { videoId.play(); } catch (e2) { console.log(e2); }
 }
 
+function clickLogRequested() {
+    try {
+        if (typeof location !== "undefined" && String(location.search || "").indexOf("clicklog=1") !== -1) return true;
+        if (typeof localStorage !== "undefined" && localStorage.getItem("biomeClickLog") === "1") return true;
+    } catch (e) { /* storage can be blocked */ }
+    return false;
+}
+
+/**
+ * Records physical clicks and the playback events that follow them.
+ * Open the lesson with ?clicklog=1. The log stays in sessionStorage.
+ */
+function installManualClickRecorder() {
+    if (!clickLogRequested() || typeof window === "undefined" || window.__biomeClickLogInstalled) return;
+    if (typeof videoId === "undefined" || !videoId) return;
+    var rows = [];
+    try { rows = JSON.parse(sessionStorage.getItem("biomeClickLog") || "[]"); } catch (e) { rows = []; }
+    if (!Array.isArray(rows)) rows = [];
+    var physical = null;
+    window.addEventListener("pointerdown", function (evt) {
+        var surface = evt.target && evt.target.closest ? evt.target.closest("#animation, #videoId") : null;
+        if (!surface) return;
+        var stamp = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        physical = { trusted: !!(evt && evt.isTrusted), at: stamp };
+        setTimeout(function () {
+            if (!physical || physical.at !== stamp) return;
+            rows.push({
+                n: rows.length + 1,
+                iso: new Date().toISOString(),
+                event: "click",
+                trusted: !!physical.trusted,
+                absorbed: true,
+                before: videoId ? Math.round(Number(videoId.currentTime) * 1000) / 1000 : null,
+                sequenceIndex: currentSequenceIndex,
+                state: guidedPlaybackState,
+                seeking: !!(videoId && videoId.seeking),
+                requested: pendingClickProgression ? pendingClickProgression.dest : null,
+                actual: videoId ? Math.round(Number(videoId.currentTime) * 1000) / 1000 : null,
+            });
+            physical = null;
+            persist();
+        }, 0);
+    }, true);
+    function persist() {
+        try { sessionStorage.setItem("biomeClickLog", JSON.stringify(rows.slice(-80))); } catch (e) { /* quota */ }
+        paint();
+    }
+    function paint() {
+        var panel = document.getElementById("biomeClickLogPanel");
+        if (!panel) return;
+        var last = rows.length ? rows[rows.length - 1] : null;
+        panel.textContent = last
+            ? ("clicks " + rows.length + "  seq " + last.sequenceIndex + "  " + (last.action || last.event || "") +
+                "  req " + last.requested + "  at " + last.actual)
+            : "click log ready";
+    }
+    window.__biomeClickLogNote = function (req, actual, fromTime) {
+        var seq = req && req.sequenceIndex >= 0 ? sequenceAtIndex(req.sequenceIndex) : null;
+        var fresh = physical && ((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()) - physical.at < 1000;
+        rows.push({
+            n: rows.length + 1,
+            iso: new Date().toISOString(),
+            event: "click",
+            trusted: !!(fresh && physical.trusted),
+            before: isFinite(Number(fromTime)) ? Math.round(Number(fromTime) * 1000) / 1000 : null,
+            shown: (typeof cardMask !== "undefined" && Number.isFinite(cardMask.presentedMediaTime))
+                ? Math.round(Number(cardMask.presentedMediaTime) * 1000) / 1000 : null,
+            sequenceIndex: req ? req.sequenceIndex : currentSequenceIndex,
+            title: seq ? seq.title : "",
+            loopIndex: seq ? seq.loopIndex : -1,
+            state: guidedPlaybackState,
+            seeking: !!(videoId && videoId.seeking),
+            action: req ? req.action : null,
+            requested: req && isFinite(Number(req.dest)) ? Math.round(Number(req.dest) * 1000) / 1000 : null,
+            actual: isFinite(Number(actual)) ? Math.round(Number(actual) * 1000) / 1000 : null,
+        });
+        physical = null;
+        persist();
+    };
+    window.__biomeClickLogEvent = function (name, detail) {
+        rows.push({
+            n: rows.length + 1,
+            iso: new Date().toISOString(),
+            event: name,
+            sequenceIndex: currentSequenceIndex,
+            state: guidedPlaybackState,
+            actual: videoId ? Math.round(Number(videoId.currentTime) * 1000) / 1000 : null,
+            detail: detail || null,
+        });
+        persist();
+    };
+    videoId.addEventListener("seeked", function () {
+        window.__biomeClickLogEvent("seeked", null);
+    });
+    videoId.addEventListener("play", function () {
+        window.__biomeClickLogEvent("play", null);
+    });
+    videoId.addEventListener("pause", function () {
+        window.__biomeClickLogEvent("pause", null);
+    });
+    var panel = document.createElement("div");
+    panel.id = "biomeClickLogPanel";
+    panel.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:40;background:rgba(0,0,0,.72);color:#fff;font:12px/1.3 sans-serif;padding:6px 8px;pointer-events:none;";
+    panel.textContent = "click log ready";
+    document.body.appendChild(panel);
+    window.__biomeClickLogInstalled = true;
+    window.__biomeClickLog = rows;
+}
+
 // Initialize function - called after timeline array is loaded from Firestore
 function initializePlayer(videoUrl, timelineArray) {
     srcArray = Array.isArray(timelineArray) ? timelineArray : [];
@@ -2937,8 +3550,9 @@ function initializePlayer(videoUrl, timelineArray) {
         videoId.addEventListener("loadedmetadata", function () {
             if (pendingMenuSeekTime == null || !isFinite(Number(pendingMenuSeekTime))) return;
             syncVideoSeekWithMarkerState(this, Number(pendingMenuSeekTime), "menu_navigation_metadata");
+            if (instructionalSequences.length) adoptInstructionalSequenceAt(Number(pendingMenuSeekTime), true);
             try { this.pause(); } catch (e) { console.log(e); }
-            setGuidedPlaybackState("idle", "menu_navigation_metadata");
+            if (!instructionalSequences.length) setGuidedPlaybackState("idle", "menu_navigation_metadata");
         });
         videoId.__menuSeekBound = true;
     }
@@ -2947,6 +3561,7 @@ function initializePlayer(videoUrl, timelineArray) {
     // Pause all videos upon loading
     videoId.pause();
     loadPlaybackMarkersFromWindow();
+    installManualClickRecorder();
     legacyChapterPlayerOverride = shouldUseLegacyChapterPlayerOverride();
     if (legacyChapterPlayerOverride) {
         CONTINUOUS_VIDEO_PLAYBACK = false;
@@ -3069,6 +3684,15 @@ function initializePlayer(videoUrl, timelineArray) {
         }
     }
 
+    videoId.addEventListener("pause", function() {
+        if (!instructionalSequences.length || this.seeking) return;
+        if (guidedPlaybackState === "paused_at_freeze") return;
+        if (acceptedForwardRequest) return;
+        if (guidedPlaybackState === "playing_to_next_freeze" || guidedPlaybackState === "looping_at_red") {
+            setGuidedPlaybackState("idle", "video_paused");
+        }
+    });
+
     videoId.addEventListener("play", function() {
         if (!CONTINUOUS_VIDEO_PLAYBACK) return;
         if (pendingForcedLessonStartAtZero) {
@@ -3078,6 +3702,19 @@ function initializePlayer(videoUrl, timelineArray) {
             });
             if (segmentTargetFreezeIdx < 0) {
                 beginPlayToNextFreezeFrame("play_listener_force_zero_guard");
+            }
+        }
+        if (instructionalSequences.length && acceptedForwardRequest) {
+            lastPlaybackTimeForMarkerCheck = Number(this.currentTime);
+            return;
+        }
+        if (instructionalSequences.length && pausedAtFreezeMarkerIdx >= 0) {
+            var seqAtPlay = sequenceAtIndex(sequenceIndexForTime(Number(this.currentTime)));
+            var resumeMatches = seqAtPlay && seqAtPlay.freezeStop &&
+                seqAtPlay.freezeIndex === pausedAtFreezeMarkerIdx;
+            if (!resumeMatches) {
+                pausedAtFreezeMarkerIdx = -1;
+                resumeFromFreezeMarkerIdx = -1;
             }
         }
         if (pausedAtFreezeMarkerIdx >= 0 && pausedAtFreezeMarkerIdx < freezeMarkers.length) {
@@ -3139,7 +3776,7 @@ function initializePlayer(videoUrl, timelineArray) {
 
         if (CONTINUOUS_VIDEO_PLAYBACK) {
             syncInteractiveRuntimeToCurrentTime(null);
-            if (guidedPlaybackState === "playing_to_next_freeze" &&
+            if (!instructionalSequences.length && guidedPlaybackState === "playing_to_next_freeze" &&
                 (segmentTargetFreezeIdx < 0 || segmentTargetFreezeIdx >= freezeMarkers.length) &&
                 freezeMarkers.length > 0) {
                 var aimingLoop = guidedTargetEventIdx >= 0 &&
@@ -3158,6 +3795,12 @@ function initializePlayer(videoUrl, timelineArray) {
                 var mkGuide = null;
                 var crossedStart = false;
                 var pauseFired = false;
+
+                if (instructionalSequences.length) {
+                    instructionalControllerOnTimeupdate(this, prev, t);
+                    lastPlaybackTimeForMarkerCheck = Number(this.currentTime);
+                    return;
+                }
 
                 if (guidedPlaybackState === "playing_to_next_freeze") {
                     if (tryCommitSegmentTargetFreezeStop(this, prev, t)) {
@@ -3418,15 +4061,21 @@ function updateVideoId(play=true){ // FindMe3
                 var routedMenuId = lastClickedMenuId;
                 lastClickedMenuId = null; // consume so unrelated entries don't reuse it
                 syncVideoSeekWithMarkerState(videoId, greenSeek, "menu_green_jump");
-                beginPlayToNextFreezeFrame("menu_green_jump");
+                if (instructionalSequences.length) {
+                    adoptInstructionalSequenceAt(greenSeek, true);
+                    try { videoId.pause(); } catch (eGreenPause) { console.log(eGreenPause); }
+                } else {
+                    beginPlayToNextFreezeFrame("menu_green_jump");
+                    try { videoId.play(); } catch (eGreen) { console.log(eGreen); }
+                }
                 logPlayerMarkerDebug({
                     event: "menu_green_jump",
                     reason: "confirmed_green_menu_mapping",
                     menuId: routedMenuId,
                     chosenResumePoint: Math.round(greenSeek * 1000) / 1000,
                     clickAction: "menu_link_to_green_anchor",
+                    sequenceIndex: currentSequenceIndex,
                 });
-                try { videoId.play(); } catch (eGreen) { console.log(eGreen); }
                 return;
             }
         }
@@ -3593,70 +4242,11 @@ function update(playVid){ // FindMe2
  * segment-target yellow.
  */
 function advanceToNextMarkerEventOnClick(reason, clickedElement) {
-    var nowT = (typeof videoId !== "undefined" && videoId && isFinite(Number(videoId.currentTime)))
-        ? Number(videoId.currentTime) : 0;
-    var chosen = -1;
-    for (var i = 0; i < playbackEvents.length; i++) {
-        var ev = playbackEvents[i];
-        if (!ev || !isFinite(Number(ev.crossAt))) continue;
-        if (Number(ev.crossAt) <= nowT + 1e-4) continue;
-        if (ev.kind === "loop") { chosen = i; break; }
-        if (ev.kind === "freeze" && isStopFreezeMarker(ev.marker)) { chosen = i; break; }
-        // pass-through freeze (green / yellow-in-red): skip, keep scanning forward.
-    }
-    if (chosen < 0) {
-        logPlayerMarkerDebug({
-            event: "click_step_to_next_event",
-            clickBranchTaken: "no_actionable_event_ahead_play_through",
-            clickedElement: clickedElement || null,
-            clickAction: "step_forward_no_remaining_event",
-        });
-        try { videoId.play(); } catch (e) { console.log(e); }
+    if (instructionalSequences.length && typeof videoId !== "undefined" && videoId) {
+        executeForwardRequest(decideForwardClick(videoId), reason || "click_step_to_next_event");
         return true;
     }
-    var chosenEv = playbackEvents[chosen];
-    if (chosenEv.kind === "loop") {
-        var stepLoopIdx = chosenEv.loopMarkerIndex;
-        var stepStart = instructionalSequenceStart(stepLoopIdx);
-        if (isFinite(stepStart) && nowT + 1e-3 < stepStart) {
-            presentUnseenInstructionalSequence(stepLoopIdx, stepStart, "click_present_instead_of_loop");
-            return true;
-        }
-        if (findLoopSequenceIndexForInstructionalTime(nowT) === stepLoopIdx) {
-            exitLoopSequenceOnClick(stepLoopIdx, "click_exit_instead_of_loop");
-            return true;
-        }
-        var following = stepLoopIdx + 1;
-        var followingStart = instructionalSequenceStart(following);
-        if (isFinite(followingStart) && followingStart > nowT + 0.02) {
-            presentUnseenInstructionalSequence(following, followingStart, "click_present_following_sequence");
-            return true;
-        }
-        logPlayerMarkerDebug({
-            event: "click_step_to_red_loop",
-            clickBranchTaken: "loop_not_activated_on_click",
-            clickedElement: clickedElement || null,
-            markerType: "red",
-            markerSemantics: "loop",
-            markerIndex: stepLoopIdx,
-            clickAction: "play_forward_without_entering_loop",
-        });
-        try { videoId.play(); } catch (e2) { console.log(e2); }
-        return true;
-    }
-    var yMk = chosenEv.marker;
-    logPlayerMarkerDebug({
-        event: "click_step_to_yellow_stop",
-        clickBranchTaken: "step_to_next_yellow_stop",
-        clickedElement: clickedElement || null,
-        markerType: yMk.markerType,
-        markerSemantics: "freeze",
-        markerIndex: chosenEv.freezeMarkerIndex,
-        segmentTargetFreezeIndex: chosenEv.freezeMarkerIndex,
-        chosenStopPoint: isFinite(Number(yMk.crossAt)) ? Math.round(Number(yMk.crossAt) * 1000) / 1000 : null,
-        clickAction: "step_forward_to_next_yellow_stop",
-    });
-    applyFreezeMarkerStopAtCrossing(videoId, yMk, chosenEv.freezeMarkerIndex, nowT, nowT, reason || "click_step_to_next_event");
+    try { videoId.play(); } catch (e) { console.log(e); }
     return true;
 }
 
@@ -3794,6 +4384,11 @@ function syncMenuSideButton() {
 function applyPausedMenuSeek(video, t, reason) {
     pendingMenuSeekTime = Number(t);
     syncVideoSeekWithMarkerState(video, pendingMenuSeekTime, reason || "menu_navigation");
+    if (instructionalSequences.length) {
+        adoptInstructionalSequenceAt(Number(t), true);
+        try { video.pause(); } catch (seqPauseErr) { console.log(seqPauseErr); }
+        return;
+    }
     segmentTargetFreezeIdx = -1;
     nextFreezeFrameIdx = -1;
     guidedTargetEventIdx = -1;
@@ -4044,138 +4639,12 @@ function nextSlide(clickEvt){ // FindMe1
             });
             return;
         }
-        var instructionalDecision = decideInstructionalClick(videoId);
-        if (instructionalDecision && instructionalDecision.action === "exit") {
-            exitLoopSequenceOnClick(instructionalDecision.loopIdx, "click_exit_visible_red_sequence");
-            return;
-        }
-        if (instructionalDecision && instructionalDecision.action === "present") {
-            presentUnseenInstructionalSequence(
-                instructionalDecision.loopIdx,
-                instructionalDecision.dest,
-                "click_present_unseen_sequence"
-            );
+        if (instructionalSequences.length) {
+            executeForwardRequest(decideForwardClick(videoId), "video_click");
             return;
         }
     }
 
-    if (CONTINUOUS_VIDEO_PLAYBACK && guidedPlaybackState === "paused_at_freeze") {
-        var pausedIdx = pausedAtFreezeMarkerIdx;
-        var pausedMk = pausedIdx >= 0 ? freezeMarkers[pausedIdx] : null;
-        var resumeFromFreeze = pausedMk
-            ? resolvePostFreezeStopTime(pausedMk, pausedIdx, "click_resume_from_freeze")
-            : null;
-        currentFreezeFrameIdx = pausedIdx >= 0 ? pausedIdx : currentFreezeFrameIdx;
-        noteResumeFromFreeze(pausedIdx);
-        pausedAtFreezeMarkerIdx = -1;
-        if (isFinite(Number(resumeFromFreeze)) &&
-            !resumeSeekWouldGoBackward(resumeFromFreeze, videoId.currentTime) &&
-            Math.abs(Number(videoId.currentTime) - Number(resumeFromFreeze)) > 0.02) {
-            syncVideoSeekWithMarkerState(videoId, Number(resumeFromFreeze), "click_play_segment_to_next_freeze");
-        }
-        beginPlayToNextFreezeFrame("click_play_segment_to_next_freeze");
-        logPlayerMarkerDebug({
-            event: "click_play_segment_to_next_freeze",
-            clickBranchTaken: "resume_from_paused_freeze",
-            clickedElement: baseClickDebug.clickedElement,
-            currentFreezeFrameIndex: currentFreezeFrameIdx,
-            nextFreezeFrameIndex: nextFreezeFrameIdx,
-            segmentTargetFreezeIndex: segmentTargetFreezeIdx,
-            markerType: pausedMk ? pausedMk.markerType : null,
-            clickAction: "play_current_freeze_to_next_freeze",
-            chosenResumePoint: isFinite(Number(resumeFromFreeze))
-                ? Math.round(Number(resumeFromFreeze) * 1000) / 1000 : null,
-        });
-        try { videoId.play(); } catch (err) { console.log(err); }
-        return;
-    }
-    if (CONTINUOUS_VIDEO_PLAYBACK && guidedPlaybackState === "looping_at_red") {
-        logPlayerMarkerDebug({
-            event: "click_branch",
-            clickBranchTaken: "break_red_loop",
-            clickedElement: baseClickDebug.clickedElement,
-            currentSlide: baseClickDebug.currentSlide,
-            nearestMarkerEventIndex: baseClickDebug.nearestMarkerEventIndex,
-            nearestMarkerIndex: baseClickDebug.nearestMarkerIndex,
-            nearestMarkerType: baseClickDebug.nearestMarkerType,
-            nearestMarkerSemantics: baseClickDebug.nearestMarkerSemantics,
-            nearestMarkerDeltaSec: baseClickDebug.nearestMarkerDeltaSec,
-            clickAction: "break_red_loop",
-        });
-        breakRedLoopAndResumePastRed("click_break_red_loop");
-        return;
-    }
-    if (isInLessonVideoClickContext()) {
-        if (videoId && videoId.paused) {
-            syncPausedFreezeStateFromVideoTime("click_infer_paused_freeze");
-            if (guidedPlaybackState === "paused_at_freeze") {
-                var inferIdx = pausedAtFreezeMarkerIdx;
-                var inferMk = inferIdx >= 0 ? freezeMarkers[inferIdx] : null;
-                var inferResume = inferMk
-                    ? resolvePostFreezeStopTime(inferMk, inferIdx, "click_resume_from_inferred_freeze")
-                    : null;
-                currentFreezeFrameIdx = inferIdx >= 0 ? inferIdx : currentFreezeFrameIdx;
-                noteResumeFromFreeze(inferIdx);
-                pausedAtFreezeMarkerIdx = -1;
-                if (isFinite(Number(inferResume)) &&
-                    !resumeSeekWouldGoBackward(inferResume, videoId.currentTime) &&
-                    Math.abs(Number(videoId.currentTime) - Number(inferResume)) > 0.02) {
-                    syncVideoSeekWithMarkerState(videoId, Number(inferResume), "click_play_segment_to_next_freeze");
-                }
-                beginPlayToNextFreezeFrame("click_play_segment_to_next_freeze");
-                logPlayerMarkerDebug({
-                    event: "click_play_segment_to_next_freeze",
-                    clickedElement: baseClickDebug.clickedElement,
-                    clickAction: "play_current_freeze_to_next_freeze",
-                    currentFreezeFrameIndex: currentFreezeFrameIdx,
-                    segmentTargetFreezeIndex: segmentTargetFreezeIdx,
-                    chosenResumeTarget: isFinite(Number(inferResume))
-                        ? Math.round(Number(inferResume) * 1000) / 1000 : null,
-                });
-                try { videoId.play(); } catch (errResume) { console.log(errResume); }
-                return;
-            }
-            logPlayerMarkerDebug({
-                event: "click_play_segment_to_next_freeze",
-                clickedElement: baseClickDebug.clickedElement,
-                clickAction: "play_current_freeze_to_next_freeze",
-                currentFreezeFrameIndex: currentFreezeFrameIdx,
-            });
-            beginPlayToNextFreezeFrame("click_play_segment_to_next_freeze");
-            try { videoId.play(); } catch (errResume2) { console.log(errResume2); }
-            return;
-        }
-        if (videoId && !videoId.paused && isPlayingSegmentForward() &&
-            segmentTargetFreezeIdx >= 0 && segmentTargetFreezeIdx < freezeMarkers.length) {
-            advanceToNextMarkerEventOnClick("click_step_to_next_event", baseClickDebug.clickedElement);
-            return;
-        }
-    }
-    if (CONTINUOUS_VIDEO_PLAYBACK && videoId && !videoId.paused && isPlayingSegmentForward() &&
-        segmentTargetFreezeIdx >= 0 && segmentTargetFreezeIdx < freezeMarkers.length) {
-        advanceToNextMarkerEventOnClick("click_step_to_next_event", baseClickDebug.clickedElement);
-        return;
-    }
-    if (CONTINUOUS_VIDEO_PLAYBACK && videoId && !videoId.paused && isPlayingSegmentForward() &&
-        (segmentTargetFreezeIdx < 0 || segmentTargetFreezeIdx >= freezeMarkers.length)) {
-        beginPlayToNextFreezeFrame("click_rearm_missing_segment_target");
-        var targetRecovered = segmentTargetFreezeIdx >= 0 &&
-            segmentTargetFreezeIdx < freezeMarkers.length &&
-            isPlayingSegmentForward();
-        logPlayerMarkerDebug({
-            event: "click_branch",
-            clickBranchTaken: "rearm_missing_segment_target",
-            clickedElement: baseClickDebug.clickedElement,
-            clickAction: "rearm_missing_segment_target",
-            clickIgnoredReason: "missing_segment_target",
-            recoveryActionTaken: syncResult && syncResult.action ? syncResult.action : "click_rearm_missing_segment_target",
-            targetRecovered: targetRecovered,
-        });
-        if (targetRecovered) {
-            advanceToNextMarkerEventOnClick("click_step_after_target_recovery", baseClickDebug.clickedElement);
-        }
-        return;
-    }
     if (isInLessonVideoClickContext()) {
         logPlayerMarkerDebug({
             clickedElement: baseClickDebug.clickedElement,

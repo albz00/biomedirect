@@ -32,12 +32,6 @@
     margin: 0;
 }
 
-.acknowledgementsBack.nav-btn.pixelBtn:hover > .label::after {
-    content: "To Main\A BioME Menu";
-    font-size: 1.85vmin;
-    line-height: 1.05;
-}
-
 .acknowledge {
     font-family: Arial Rounded MT Black, sans-serif;
     font-size: 1.75vw;

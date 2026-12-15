@@ -252,7 +252,7 @@ button:focus {
 	gap: 0;
     width: auto;
 	position: absolute;
-	left: 1vmin;
+	left: 0;
 	bottom: 1vmin;
 	z-index: 1;
 }

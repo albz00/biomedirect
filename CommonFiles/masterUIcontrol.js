@@ -1106,6 +1106,7 @@ function syncPausedFreezeStateFromVideoTime(reason) {
 }
 
 function logPlayerMarkerDebug(payload) {
+    if (!markerDebugOverlayEnabled()) return;
     var ctrl = getInteractiveControlSnapshot();
     var base = {
         mode: guidedPlaybackState,

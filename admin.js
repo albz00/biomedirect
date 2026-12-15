@@ -142,15 +142,15 @@ document.addEventListener('DOMContentLoaded', () => {
     searchInput = document.getElementById('searchInput');
     filterButtons = document.querySelectorAll('.filter-btn');
 
-    // Load remembered credentials if available
+    // Drop any password previously saved by Remember Me. Auth persistence
+    // (below) is what keeps a session; the password field is never restored.
+    try { localStorage.removeItem('rememberedPassword'); } catch (e) { /* private mode */ }
+
     const rememberedEmail = localStorage.getItem('rememberedEmail');
-    const rememberedPassword = localStorage.getItem('rememberedPassword');
-    if (rememberedEmail && rememberedPassword) {
+    if (rememberedEmail) {
         const emailInput = document.getElementById('email');
-        const passwordInput = document.getElementById('password');
         const rememberMeCheckbox = document.getElementById('rememberMe');
         if (emailInput) emailInput.value = rememberedEmail;
-        if (passwordInput) passwordInput.value = rememberedPassword;
         if (rememberMeCheckbox) rememberMeCheckbox.checked = true;
     }
 
@@ -211,17 +211,20 @@ function setupEventListeners() {
             
             try {
                 console.log('Attempting login for:', email);
+                // Remember Me keeps the Firebase session across browser restarts.
+                // Leaving it unchecked keeps the session for this browser session only.
+                const persistence = rememberMe
+                    ? firebase.auth.Auth.Persistence.LOCAL
+                    : firebase.auth.Auth.Persistence.SESSION;
+                await auth.setPersistence(persistence);
                 const userCredential = await auth.signInWithEmailAndPassword(email, password);
                 console.log('Login successful:', userCredential.user.email);
-                
-                // Save credentials if "Remember Me" is checked
+
+                try { localStorage.removeItem('rememberedPassword'); } catch (e) { /* private mode */ }
                 if (rememberMe) {
                     localStorage.setItem('rememberedEmail', email);
-                    localStorage.setItem('rememberedPassword', password);
                 } else {
-                    // Clear saved credentials if not checked
                     localStorage.removeItem('rememberedEmail');
-                    localStorage.removeItem('rememberedPassword');
                 }
                 
                 // Login successful - onAuthStateChanged will handle navigation

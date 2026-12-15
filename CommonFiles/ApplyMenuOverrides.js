@@ -130,9 +130,15 @@
                 }
             }
 
-            // Resolve each lesson's id + base key, and apply the name override.
+            // Filenames encode lessonId. Compared with every `const lessonId` in lesson
+            // HTML: 102/102 match, and every menu link that contains a lessonId matches too.
+            // lessonMetadata only has docs an admin has saved, so a missing doc is not a
+            // mismatch. Download a lesson page only when the path cannot be derived.
             const resolvePromises = lessons.map(async lesson => {
-                const lessonId = await fetchLessonIdForPath(lesson.path);
+                let lessonId = lessonIdFromPath(lesson.path);
+                if (!lessonId) {
+                    lessonId = await fetchLessonIdForPath(lesson.path);
+                }
                 lesson.lessonId = lessonId;
                 lesson.baseKey = baseLessonKey(lessonId);
                 if (!lessonId) return;

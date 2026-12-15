@@ -17,14 +17,14 @@ body::before {
 	content: '';
 	position: fixed;
 	inset: 0;
-	background: url('Images/NewCentralMenuBackground.png') center center / cover no-repeat;
+	background: url('Images/NewCentralMenuBackground.webp') center center / cover no-repeat;
 	filter: brightness(0.28) saturate(0.85);
 	z-index: 0;
 	pointer-events: none;
 }
 
 .entireCentralMenu {
-	background: url('Images/NewCentralMenuBackground.png');
+	background: url('Images/NewCentralMenuBackground.webp');
     background-repeat: no-repeat;
 	background-size: 100%;
 	width: 100vw;

@@ -2,28 +2,14 @@
 @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,700&display=swap');
 
 :root {
-	/* Column titles + lesson links: serif 700. Footer stays Arial.
-	   Middle term is the previous vmin size, so 1080p stays on that scale.
-	   Floor and ceiling are starting points to confirm visually. */
+	/* Column titles + lesson links: serif 700. Footer stays Arial. */
 	--biome-menu: "Source Serif 4", "Times New Roman", Times, Georgia, serif;
 	--biome-footer: Arial, Helvetica, sans-serif;
-	--menu-heading: clamp(1.2rem, 3.1vmin, 2.6rem);
-	--menu-link: clamp(0.95rem, 1.95vmin, 1.7rem);
-	--menu-link-sm: clamp(0.9rem, 1.8vmin, 1.55rem);
-	--menu-footer: clamp(0.9rem, 3vmin, 2rem);
-	--menu-credit: clamp(0.8rem, 2vmin, 1.45rem);
-	--menu-panel-max: 2400px;
-}
-
-html,
-body {
-	height: 100%;
 }
 
 body {
 	background-color: black;
 	margin: 0;
-	overflow: hidden;
 }
 
 /* Full-viewport darker hex background behind the menu panel */
@@ -38,21 +24,27 @@ body::before {
 }
 
 .entireCentralMenu {
-	background: url('Images/NewCentralMenuBackground.png') center center / cover no-repeat;
-	width: min(100%, var(--menu-panel-max));
-	height: 100vh;
-	height: 100dvh;
-	max-height: 100vh;
-	max-height: 100dvh;
-	position: relative;
-	margin: 0 auto;
+	background: url('Images/NewCentralMenuBackground.png');
+    background-repeat: no-repeat;
+	background-size: 100%;
+	width: 100vw;
+	height: 72.72vw; /* (1200/1650) * 100 ... ratio = 1.375*/
+	max-height: 100vmin;
+	max-width: 137.5vmin; /* (1650/1200) * 100 ... ratio = 1.375*/
+	position: absolute;
+	margin: auto;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
 	text-align: center;
-	white-space: normal;
+    White-space: nowrap; /* Keeps Title on one line */
 	box-sizing: border-box;
 	z-index: 2;
 	display: flex;
 	flex-direction: column;
-	overflow: hidden;
+	container-name: central-stage;
+	container-type: size;
 	border: 0.14vmin solid rgba(120, 255, 252, 0.95);
 	box-shadow:
 		inset 0 0 0 0.28vmin rgba(180, 255, 254, 0.52),
@@ -67,7 +59,8 @@ body::before {
 	content: '';
 	position: absolute;
 	inset: 0;
-	background: url('Images/CentralMenuBorderOverlay.jpg') center center / cover no-repeat;
+	background: url('Images/CentralMenuBorderOverlay.jpg') no-repeat;
+	background-size: 100% 100%;
 	mix-blend-mode: screen;
 	pointer-events: none;
 	z-index: 1;
@@ -75,12 +68,9 @@ body::before {
 
 .centralMenu {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	column-gap: clamp(12px, 2vmin, 40px);
-	row-gap: clamp(18px, 3vmin, 40px);
+	grid-template-columns: auto auto auto auto;
+	grid-gap: 0 1.6cqmin;
 	justify-content: center;
-	justify-items: center;
-	align-content: safe center;
 	position: relative;
 	z-index: 3;
 	flex: 1 1 auto;
@@ -89,15 +79,13 @@ body::before {
 	margin: 0 auto;
 	overflow-y: auto;
 	overflow-x: hidden;
-	padding: clamp(8px, 1.5vmin, 24px) clamp(10px, 1.6vmin, 28px);
+	padding: 2.2cqmin 2cqmin 12.2cqmin 2cqmin;
 	scrollbar-width: thin;
 	scrollbar-color: #02E8E5 rgba(2, 232, 229, 0.1);
 }
 
 .centralMenu > div {
-	min-width: 0;
-	max-width: 100%;
-	line-height: 1.4;
+	line-height: 2.05cqmin;
 }
 
 .group1 {
@@ -130,11 +118,11 @@ body::before {
 	background: transparent;
 	border: none;
 	font-weight: 700;
-	font-size: var(--menu-heading);
-	margin: 0 0 0.45em;
+	font-size: max(18px, 3.1cqmin);
+	margin: 0 0 2cqmin;
 	padding: 0;
 	cursor: default;
-	white-space: normal;
+	white-space: nowrap;
 	text-shadow: 0 0.15vmin 0.5vmin rgba(0, 0, 0, 0.85);
 }
 
@@ -144,47 +132,39 @@ h1 {
 	background: transparent;
 	border: none;
 	font-weight: 700;
-	font-size: var(--menu-heading);
+	font-size: max(18px, 3.1cqmin);
+} 
+
+/* ideally use JS to check for aspect ratio of menuLists? */
+@media (max-aspect-ratio: 1650/1400) {
+	button.linksLarge {
+		font-size: 1.85vmin !important;
+	}
+    
+	button.linksSmall {
+		font-size: 1.7vmin !important;
+	}
+    
+    .btnTogText {
+        padding-top: 0.6vmin !important;
+    }
+
+    .centralMenuHeader {
+        padding-top: 2.5vmin !important;
+    }
+
+    .centralMenuTitle {
+        width: 58%;
+    }
+    
+    .centralMenu > div {
+        line-height: 1.85vmin;
+    }
 }
 
-/* Four columns while each track can hold a lesson name. Two, then one, as the window narrows. */
-@media (max-width: 1199px) {
-	.centralMenu {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	.group1,
-	.group2,
-	.group3,
-	.group4,
-	.group-custom {
-		grid-area: auto;
-	}
-}
-
-@media (max-width: 700px) {
-	.centralMenu {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-@media (max-height: 520px) {
-	.centralMenuHeader {
-		padding-top: 6px;
-		padding-bottom: 0;
-	}
-
-	.centralMenuTitle {
-		max-height: 48px;
-	}
-
-	.btnTogText {
-		padding-top: 2px;
-	}
-
-	.footerLinks {
-		padding-block: 4px;
-	}
+@media (max-width: 200px) {
+	/* size when things break/overflow */
+	/* not sure who wants to view at <200px though... */
 }
 
 button.linksLarge {
@@ -193,10 +173,7 @@ button.linksLarge {
 	background: transparent;
 	border: none;
 	font-weight: 700;
-	font-size: var(--menu-link);
-	line-height: 1.35;
-	white-space: normal;
-	max-width: 100%;
+	font-size: max(14px, 1.95cqmin);
 	padding: 0;
 	transition: transform 60ms ease-out;
 	/* Box behind text removed — shadow keeps lessons legible over the background art */
@@ -220,10 +197,7 @@ button.linksSmall {
 	background: transparent;
 	border: none;
 	font-weight: 700;
-	font-size: var(--menu-link-sm);
-	line-height: 1.35;
-	white-space: normal;
-	max-width: 100%;
+	font-size: max(13px, 1.8cqmin);
 	padding: 0;
 	transition: transform 60ms ease-out;
 	/* Box behind text removed — shadow keeps lessons legible over the background art */
@@ -252,30 +226,23 @@ button:focus {
 .footerLinks {
 	font-family: var(--biome-footer);
 	font-weight: 400;
-	font-size: var(--menu-footer);
-	position: relative;
-	flex: 0 0 auto;
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	align-items: center;
-	gap: clamp(4px, 0.6vh, 10px) clamp(12px, 2vmin, 28px);
-	width: 100%;
-	max-width: none;
+	font-size: max(14px, 3cqmin);
+	position: absolute;
+	width: 100vw;
+	max-width: 137.5vmin;
 	text-align: center;
-	bottom: auto;
+	align-content: center;
+	bottom: 5cqmin;
 	z-index: 4;
-	padding: clamp(6px, 1vh, 14px) clamp(8px, 1.5vmin, 20px) clamp(8px, 1.2vh, 16px);
 }
 
 .footerCredit {
 	display: block;
-	flex-basis: 100%;
 	width: 100%;
-	margin: 0;
+	margin: 1.2cqmin 0 0;
 	padding: 0;
 	font-family: var(--biome-footer);
-	font-size: var(--menu-credit);
+	font-size: max(13px, 2cqmin);
 	font-style: italic;
 	font-weight: 400;
 	color: #ffffff;
@@ -299,7 +266,8 @@ button:focus {
 
 .footerLinks > a:link {
 	color: #babdea;
-	padding: 0.15em 0.2em;
+    padding-left: 3cqmin;
+    padding-right: 3cqmin;
 }
 
 .footerLinks > a:visited {
@@ -341,15 +309,14 @@ button:focus {
 	flex: 0 0 auto;
 	width: 100%;
 	text-align: center;
-	padding: clamp(10px, 1.6vh, 28px) 0 clamp(2px, 0.4vh, 8px);
+	padding-top: 3cqmin;
 }
 
 .centralMenuTitle {
 	display: inline-block;
-	width: min(78%, 860px);
-	max-height: clamp(64px, 12vh, 150px);
+	width: 58%;
+	max-width: 80cqmin;
 	height: auto;
-	object-fit: contain;
 }
 
 .btnTogText {
@@ -357,7 +324,7 @@ button:focus {
 	position: relative;
 	z-index: 3;
 	flex: 0 0 auto;
-	padding-top: 0.6vmin;
+	padding-top: 0.6cqmin;
 }
 
 .btnToCentralMenuT{
@@ -468,8 +435,168 @@ button:focus {
 
 /* Custom (admin-added) section columns share the standard column sizing */
 .group-custom {
-	min-width: 0;
-	max-width: 100%;
-	line-height: 1.4;
+	line-height: 2.05cqmin;
+}
+
+/* Central-menu toggle follows the stage. Lesson toggles keep their own caps. */
+#btnToCentralMenuX.pixelBtn,
+#btnToCentralMenuT.pixelBtn {
+	width: max(4.75rem, 16.5cqmin);
+	height: max(2.25rem, 6cqmin);
+	padding: max(4px, 0.75cqmin) max(6px, 0.8cqmin) max(4px, 0.75cqmin) max(4px, 0.65cqmin);
+	border-width: 0.12cqmin;
+	box-shadow:
+		inset 0.14cqmin 0.14cqmin 0 #dde3e3,
+		inset -0.14cqmin -0.14cqmin 0 #444b4b,
+		0.2cqmin 0.2cqmin 0 #000;
+}
+
+#btnToCentralMenuX.pixelBtn > .label,
+#btnToCentralMenuT.pixelBtn > .label {
+	gap: 0.3cqmin;
+}
+
+#btnToCentralMenuX.pixelBtn > .label::before,
+#btnToCentralMenuT.pixelBtn > .label::before {
+	width: max(18px, 4.6cqmin);
+	height: max(18px, 4.6cqmin);
+}
+
+#btnToCentralMenuX.pixelBtn > .label::after,
+#btnToCentralMenuT.pixelBtn > .label::after {
+	font-size: max(12px, 2cqmin);
+}
+
+#btnToCentralMenuX.pixelBtn::after,
+#btnToCentralMenuT.pixelBtn::after {
+	inset: 0.42cqmin;
+	border-width: 0.1cqmin;
+}
+
+/* A phone in portrait cannot hold a readable 11:8 stage. Grow that stage
+   to the viewport; every wider display keeps the 11:8 frame. */
+@media (orientation: portrait) and (max-width: 700px) {
+	html,
+	body {
+		height: 100%;
+		overflow: hidden;
+	}
+
+	.entireCentralMenu {
+		width: 100%;
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		background-size: cover;
+	}
+
+	.entireCentralMenu::before {
+		background-size: cover;
+	}
+}
+
+@container central-stage (max-width: 960px) {
+	.centralMenu {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		justify-items: center;
+		align-content: start;
+		padding-bottom: 1.2cqmin;
+	}
+
+	.group1,
+	.group2,
+	.group3,
+	.group4,
+	.group-custom {
+		grid-area: auto;
+		min-width: 0;
+	}
+
+	.centralMenu > div,
+	.group-custom {
+		line-height: 1.35;
+	}
+
+	.menuLists > h1,
+	h1 {
+		white-space: normal;
+	}
+
+	button.linksLarge,
+	button.linksSmall {
+		white-space: normal;
+		line-height: 1.3;
+		max-width: 100%;
+	}
+
+	button.linksLarge {
+		font-size: max(14px, 1.95cqmin) !important;
+	}
+
+	button.linksSmall {
+		font-size: max(13px, 1.8cqmin) !important;
+	}
+
+	.footerLinks {
+		position: relative;
+		bottom: auto;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		white-space: normal;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: 0.3cqmin 0.6cqmin;
+		flex: 0 0 auto;
+		padding: 0.8cqmin 1cqmin calc(1.4cqmin + env(safe-area-inset-bottom, 0px));
+	}
+
+	.footerLinks > a:link {
+		padding: 0.15em 0.4em;
+	}
+
+	.footerCredit {
+		flex-basis: 100%;
+		margin-top: 0.5cqmin;
+	}
+}
+
+@container central-stage (max-width: 560px) {
+	.centralMenu {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@container central-stage (max-height: 520px) {
+	.centralMenuHeader {
+		padding-top: 1.4cqmin !important;
+	}
+
+	.centralMenuTitle {
+		width: 46%;
+		max-height: 16cqmin;
+		object-fit: contain;
+		object-position: center top;
+	}
+
+	.btnTogText {
+		padding-top: 0.15cqmin !important;
+	}
+
+	.centralMenu {
+		padding-bottom: 0.8cqmin;
+	}
+
+	.footerLinks {
+		position: relative;
+		bottom: auto;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		white-space: normal;
+		padding-bottom: 1cqmin;
+	}
 }
 
